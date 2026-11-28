@@ -64,7 +64,11 @@ export default function PlayPage() {
     return (
       <main className="fixed inset-0 z-[51] overflow-hidden bg-juniper-deep">
         {celebrationOverlay}
-        <HuntSummary summary={session.huntSummary} totalStops={session.finds.length} />
+        <HuntSummary
+          summary={session.huntSummary}
+          totalStops={session.finds.length}
+          hideScores={!!session.huntMeta.hide_scores}
+        />
       </main>
     );
   }

@@ -324,12 +324,43 @@ describe("HuntSummary and system states", () => {
       createElement(HuntSummary, {
         summary: { totalScore: 210, findsCompleted: 7, totalFinds: 7, startedAt: "2026-10-21T10:00:00Z", completedAt: "2026-10-21T10:42:00Z" },
         totalStops: 7,
+        hideScores: false,
       })
     );
     expect(html).toContain("You finished all 7 stops");
     expect(html).toContain("42m");
     expect(html).toContain('href="/browse"');
     expect(html).toContain("Find another hunt");
+  });
+
+  const partSummary = { totalScore: 340, findsCompleted: 3, totalFinds: 5, startedAt: "2026-10-21T10:00:00Z", completedAt: "2026-10-21T10:30:00Z" };
+
+  it("shows the points total when the hunt shows scores", () => {
+    const html = render(createElement(HuntSummary, { summary: { ...partSummary, findsCompleted: 5 }, totalStops: 5, hideScores: false }));
+    expect(html).toContain("total points");
+    expect(html).toContain("340");
+  });
+
+  it("hides the points total on a hunt that hides scores", () => {
+    const html = render(createElement(HuntSummary, { summary: { ...partSummary, findsCompleted: 5 }, totalStops: 5, hideScores: true }));
+    expect(html).not.toContain("total points");
+    expect(html).not.toContain("340");
+    expect(html).toContain("You finished all 5 stops");
+    expect(html).toContain("5/5");
+  });
+
+  it("says how many stops were found when the hunt ended with stops left", () => {
+    const html = render(createElement(HuntSummary, { summary: partSummary, totalStops: 5, hideScores: false }));
+    expect(html).toContain("You found 3 of 5 stops");
+    expect(html).not.toContain("You finished all");
+    expect(html).not.toContain("HUNT COMPLETE");
+    expect(html).toContain("HUNT OVER");
+    expect(html).toContain("3/5");
+  });
+
+  it("uses the singular for a one-stop count", () => {
+    const html = render(createElement(HuntSummary, { summary: { ...partSummary, findsCompleted: 1, totalFinds: 1 }, totalStops: 1, hideScores: false }));
+    expect(html).toContain("You finished the 1 stop");
   });
 
   it("a failed start shows the reason and a retry, not 'no stops'", () => {
