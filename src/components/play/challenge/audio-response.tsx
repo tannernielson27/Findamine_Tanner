@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { isChildAccount } from "@/lib/play/child-account";
 import { QuestionText, SubmitButton, TEXT_ACTION_CLASS } from "./parts";
 import { questionOf, type ChallengeFieldProps } from "./types";
+import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
 
 // ── Audio Response ───────────────────────────────────
 
@@ -98,7 +99,7 @@ export function AudioResponse({
       setSaveState("saved");
     } catch (err) {
       if (seq !== saveSeqRef.current) return;
-      setSaveError(err instanceof Error ? err.message : "We couldn't save your recording.");
+      setSaveError(friendlyErrorMessage(err, "We couldn't save your recording."));
       setSaveState("error");
     }
   };

@@ -6,6 +6,7 @@ import { ExploreResults } from "@/components/explore/explore-results";
 import { ExploreMapView } from "@/components/explore/explore-map-view";
 import { ExploreMapFab } from "@/components/explore/explore-map-fab";
 import { AudienceSelect } from "@/components/explore/audience-select";
+import { ExploreLoadError } from "@/components/explore/explore-load-error";
 import {
   ANY_AUDIENCE,
   applyFilters,
@@ -90,11 +91,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Sear
         </div>
       </div>
 
-      {error && (
-        <p role="alert" className="mx-4 mt-4 rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-base text-themed-text">
-          We couldn&apos;t load hunts right now. Please try again in a moment.
-        </p>
-      )}
+      {error && <ExploreLoadError className="mx-4 mt-4" />}
 
       {popular.length > 0 && (
         <section aria-labelledby="popular-heading" className="mt-4">

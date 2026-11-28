@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import { HttpError, safeFetch } from "@/lib/play/play-api";
+import { HttpError, errorMessage, safeFetch } from "@/lib/play/play-api";
 import type { CelebrationControls } from "@/lib/play/use-celebration-state";
 import type { Find, HuntMetadata, HuntSummaryData, PlaySchedule, StartOptions } from "@/lib/play/play-types";
 import { readClueDelivery, type ClueDelivery } from "@/lib/play/clue-delivery";
@@ -249,7 +249,7 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
         // A failed start must land on the error screen with a retry, never on
         // a stale codename prompt or the "no stops" empty state.
         setNeedsCodename(false);
-        setLoadError(err instanceof Error ? err.message : "Failed to load hunt");
+        setLoadError(errorMessage(err, "Failed to load hunt"));
       } finally {
         setLoading(false);
       }

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isNativeApp } from "@/lib/native/platform";
 import { createPingHub, supabasePingTransport, type PingHub } from "./leaderboard-pings";
-import { createRefreshScheduler, LEADERBOARD_REFRESH_TIMING } from "./refresh-scheduler";
+import { createRefreshScheduler, LEADERBOARD_REFRESH_TIMING, type RefreshScheduler } from "./refresh-scheduler";
 
 // One hub for the page: it shares a Realtime connection per channel.
 let sharedHub: PingHub | null = null;
@@ -18,11 +18,28 @@ export interface LiveBoard<T> {
   data: T | null;
   /** True until the first load for this channel has finished, well or badly. */
   loading: boolean;
+  /** The first load failed and no board has loaded since: show an error, not an empty board. */
+  failed: boolean;
+  /** Load again now (the "Try again" button). Shows the loading state until it lands. */
+  retry: () => void;
 }
 
-interface Loaded<T> {
+export interface Loaded<T> {
   topic: string;
   data: T | null;
+}
+
+/** What the board shows for the last load: loading, failed, or the data. */
+export function liveBoardView<T>(
+  loaded: Loaded<T> | null,
+  topic: string
+): Pick<LiveBoard<T>, "data" | "loading" | "failed"> {
+  const current = loaded?.topic === topic ? loaded : null;
+  return {
+    data: current?.data ?? null,
+    loading: current === null,
+    failed: current !== null && current.data === null,
+  };
 }
 
 /**
@@ -40,6 +57,7 @@ interface Loaded<T> {
  */
 export function useLiveBoard<T>(topic: string, load: () => Promise<T | null>): LiveBoard<T> {
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
+  const schedulerRef = useRef<RefreshScheduler | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -53,6 +71,7 @@ export function useLiveBoard<T>(topic: string, load: () => Promise<T | null>): L
         );
       },
     });
+    schedulerRef.current = scheduler;
 
     // "On screen" needs both: the page visible and, in the native apps, the
     // app in the foreground (the webview can stay "visible" in the background).
@@ -90,6 +109,7 @@ export function useLiveBoard<T>(topic: string, load: () => Promise<T | null>): L
     return () => {
       active = false;
       scheduler.stop();
+      if (schedulerRef.current === scheduler) schedulerRef.current = null;
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onStale);
       window.removeEventListener("online", onStale);
@@ -98,6 +118,11 @@ export function useLiveBoard<T>(topic: string, load: () => Promise<T | null>): L
     };
   }, [topic, load]);
 
-  const current = loaded?.topic === topic ? loaded : null;
-  return { data: current?.data ?? null, loading: current === null };
+  const retry = useCallback(() => {
+    // Back to the loading state; the failed load is replaced when this one lands.
+    setLoaded((previous) => (previous?.topic === topic && previous.data === null ? null : previous));
+    schedulerRef.current?.refreshNow();
+  }, [topic]);
+
+  return { ...liveBoardView(loaded, topic), retry };
 }

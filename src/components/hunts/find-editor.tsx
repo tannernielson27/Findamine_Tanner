@@ -10,6 +10,7 @@ import { gradeRangeForAudience } from "@/lib/utils/grade-bands";
 import { MAX_SAFETY_NOTES_LENGTH } from "@/lib/play/safety";
 import { classifyLocationError, getCurrentLocation, locationSupported } from "@/lib/native/geolocation";
 import { DEFAULT_STOP_RADIUS_M, MAX_STOP_RADIUS_M, MIN_STOP_RADIUS_M } from "@/lib/play/arrival-check";
+import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
 
 /** An existing stop, as returned by GET /api/v1/hunts/{id} (finds with their relations). */
 export interface EditableFind {
@@ -413,7 +414,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
 
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(friendlyErrorMessage(err, "Something went wrong"));
     } finally {
       setSaving(false);
     }

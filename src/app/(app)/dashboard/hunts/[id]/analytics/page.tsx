@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { stopScorePercent, type ScoringVersion } from "@/lib/hunts/scoring-version";
+import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
 
 interface AnalyticsData {
   analytics_available: boolean;
@@ -70,7 +71,7 @@ export default function HuntAnalyticsPage() {
         if (!r.ok) throw new Error(body?.error || `Analytics request failed (${r.status})`);
         setData(body);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load analytics"))
+      .catch((err) => setError(friendlyErrorMessage(err, "Could not load analytics")))
       .finally(() => setLoading(false));
   }, [id]);
 

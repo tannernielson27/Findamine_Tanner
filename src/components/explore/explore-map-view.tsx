@@ -16,6 +16,7 @@ import { List } from "lucide-react";
 import { HuntCard } from "@/components/ui/hunt-card";
 import { exploreHref, withDistances, type ExploreHunt, type FilterId } from "@/lib/hunts/explore-filters";
 import { ExploreControls } from "./explore-controls";
+import { ExploreLoadError } from "./explore-load-error";
 import { useSilentLocation } from "./explore-location";
 import { ResultsSheet } from "./results-sheet";
 
@@ -109,11 +110,7 @@ export function ExploreMapView({ hunts, q, filters, audience, loadError = false,
 
       <div className="absolute inset-x-0 top-0 z-10 flex flex-col gap-3 px-4 pt-4">
         <ExploreControls q={q} filters={filters} audience={audience} view="map" floating chips={MAP_CHIPS} />
-        {loadError && (
-          <p role="alert" className="rounded-xl bg-surface px-4 py-3 text-base text-themed-text shadow-raised">
-            We couldn&apos;t load hunts right now. Please try again in a moment.
-          </p>
-        )}
+        {loadError && <ExploreLoadError className="border-0 bg-surface shadow-raised" />}
       </div>
 
       {height > 0 && (

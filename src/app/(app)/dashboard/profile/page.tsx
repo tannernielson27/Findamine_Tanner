@@ -10,6 +10,7 @@ import { initialsOf } from "@/components/home/home-data";
 import { BadgeShelf } from "./badge-shelf";
 import { SettingsList } from "./settings-list";
 import { profileSubtitle } from "./profile-format";
+import { ProfileLoadError, StatsLoadError } from "./profile-load-error";
 import type { PrivacyFriction } from "@/components/layout/nav-links";
 
 interface ProfileData {
@@ -50,24 +51,56 @@ export default function ProfilePage() {
   const [savedRealName, setSavedRealName] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState("");
+  // Bumped by "Try again" to rerun a failed load.
+  const [profileAttempt, setProfileAttempt] = useState(0);
+  const [statsAttempt, setStatsAttempt] = useState(0);
+  const [statsFailed, setStatsFailed] = useState(false);
 
   useEffect(() => {
-    fetchMe()
+    let cancelled = false;
+    // A retry skips the short /auth/me cache (a failure is never cached anyway).
+    fetchMe(profileAttempt > 0 ? { force: true } : undefined)
       .then((d) => {
-        if (!d) throw new Error("me unavailable");
+        if (cancelled) return;
+        if (!d?.user) throw new Error("me unavailable");
         setProfile(d.user as unknown as ProfileData);
         const existing = (d.user?.metadata?.real_name as string | undefined) || "";
         setRealName(existing);
         setSavedRealName(existing);
-        setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileAttempt]);
 
+  useEffect(() => {
+    let cancelled = false;
     fetch("/api/v1/gamification/me")
-      .then((r) => { if (r.ok) return r.json(); throw new Error(); })
-      .then((d) => setStats(d))
-      .catch(() => {});
-  }, []);
+      .then((r) => { if (r.ok) return r.json(); throw new Error("stats unavailable"); })
+      .then((d: Stats) => {
+        if (!cancelled) setStats(d);
+      })
+      .catch(() => {
+        if (!cancelled) setStatsFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [statsAttempt]);
+
+  function retryProfile() {
+    setLoading(true);
+    setProfileAttempt((n) => n + 1);
+  }
+
+  function retryStats() {
+    setStatsFailed(false);
+    setStatsAttempt((n) => n + 1);
+  }
 
   async function handleSaveRealName() {
     setSavingName(true);
@@ -90,13 +123,7 @@ export default function ProfilePage() {
   }
 
   if (loading) return <ProfileSkeleton />;
-  if (!profile) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-6">
-        <p className="text-base text-themed-muted">We couldn&apos;t load your profile. Try again in a moment.</p>
-      </main>
-    );
-  }
+  if (!profile) return <ProfileLoadError onRetry={retryProfile} />;
 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-4 pt-6">
@@ -118,15 +145,20 @@ export default function ProfilePage() {
         </div>
       </header>
 
-      <StatRow
-        className="mt-5"
-        items={[
-          { value: String(stats?.total_points ?? 0), label: "Points" },
-          { value: String(stats?.badges_earned ?? 0), label: "Badges" },
-          { value: String(stats?.hunts_completed ?? 0), label: "Hunts" },
-          { value: String(stats?.streak?.current_streak ?? 0), label: "Streak" },
-        ]}
-      />
+      {/* A failed stats load says so instead of showing zeros. */}
+      {statsFailed && !stats ? (
+        <StatsLoadError onRetry={retryStats} />
+      ) : (
+        <StatRow
+          className="mt-5"
+          items={[
+            { value: stats ? String(stats.total_points ?? 0) : "–", label: "Points" },
+            { value: stats ? String(stats.badges_earned ?? 0) : "–", label: "Badges" },
+            { value: stats ? String(stats.hunts_completed ?? 0) : "–", label: "Hunts" },
+            { value: stats ? String(stats.streak?.current_streak ?? 0) : "–", label: "Streak" },
+          ]}
+        />
+      )}
 
       <BadgeShelf />
 

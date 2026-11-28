@@ -2,6 +2,8 @@
  * Fetch helpers for the play loop.
  */
 
+import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
+
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -43,6 +45,8 @@ export async function postJsonStrict<T = Record<string, unknown>>(url: string, b
   return res.json() as Promise<T>;
 }
 
-export function errorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error ? err.message : fallback;
-}
+/**
+ * Player-facing text for a caught error: a friendly line for network
+ * failures, the server's own message when it sent one, else `fallback`.
+ */
+export const errorMessage = friendlyErrorMessage;

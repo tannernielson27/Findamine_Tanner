@@ -12,6 +12,7 @@ import { ClueDeliveryPicker } from "@/components/hunts/clue-delivery-picker";
 import { DifficultyPicker } from "@/components/hunts/difficulty-picker";
 import { withNavigationHelp, type NavigationHelp } from "@/lib/play/navigation-help";
 import { DEFAULT_STOP_RADIUS_M } from "@/lib/play/arrival-check";
+import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
 
 const SUBJECTS = [
   { value: "science_nature", label: "Science & Nature" },
@@ -201,7 +202,7 @@ export default function NewHuntPage() {
 
       setAiResult(recommendation);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "AI generation failed");
+      setError(friendlyErrorMessage(err, "AI generation failed"));
     } finally {
       setLoading(false);
     }
@@ -270,7 +271,7 @@ export default function NewHuntPage() {
 
       router.push(`/dashboard/hunts/${huntId}`);
     } catch (err) {
-      const reason = err instanceof Error ? err.message : "Failed to create hunt";
+      const reason = friendlyErrorMessage(err, "Failed to create hunt");
       if (huntId) {
         // The hunt exists but is incomplete — say so rather than pretending either way.
         setPartialHuntId(huntId);

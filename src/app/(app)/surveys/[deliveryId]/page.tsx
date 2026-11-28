@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ClipboardList, CheckCircle2, AlertCircle, ArrowLeft } from "lucide-react";
 import { safeReturnPath, returnLabel } from "../return-path";
+import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
 
 type AnswerValue = number | string;
 
@@ -143,7 +144,7 @@ export default function TakeSurveyPage() {
           fetch(`/api/v1/surveys/${deliveryId}/open`, { method: "POST" }).catch(() => {});
         }
       })
-      .catch((e) => setLoadError(e instanceof Error ? e.message : "Could not load survey."));
+      .catch((e) => setLoadError(friendlyErrorMessage(e, "Could not load survey.")));
   }, [deliveryId]);
 
   function setAnswer(itemCode: string, value: AnswerValue) {

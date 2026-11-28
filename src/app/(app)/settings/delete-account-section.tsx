@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
 
 const CONFIRM_WORD = "DELETE";
 
@@ -67,7 +68,7 @@ export default function DeleteAccountSection({ role }: DeleteAccountSectionProps
       router.replace("/account-deleted");
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "We couldn't delete your account. Please try again.");
+      setError(friendlyErrorMessage(e, "We couldn't delete your account. Please try again."));
       setWorking(false);
     }
   }

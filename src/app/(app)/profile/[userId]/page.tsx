@@ -7,6 +7,7 @@ import FriendButton from "@/components/social/friend-button";
 import FollowButton from "@/components/social/follow-button";
 import { canUseFollows, type RelationshipVia } from "@/lib/social/follow-rules";
 import ProfileSafetyActions from "@/components/moderation/profile-safety-actions";
+import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
 
 interface BadgeRow {
   earned_at: string;
@@ -86,7 +87,7 @@ export default function PeerProfilePage({ params }: { params: Promise<{ userId: 
         return r.json();
       })
       .then((d: ProfileResponse) => setData(d))
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Could not load profile"))
+      .catch((e: unknown) => setError(friendlyErrorMessage(e, "Could not load profile")))
       .finally(() => setLoading(false));
   }, [userId]);
 

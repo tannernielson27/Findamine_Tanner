@@ -13,6 +13,7 @@ import {
 } from "@/lib/social/standing";
 import { leaderboardTopic } from "@/lib/social/leaderboard-channel";
 import { useLiveBoard } from "@/lib/social/use-live-board";
+import { LoadError } from "@/components/ui/load-error";
 import {
   boardRequestPath,
   otherPlayersNote,
@@ -118,7 +119,7 @@ export default function Leaderboard({ huntId, canShowRealNames = false }: Leader
   // change and the board refetches from the API; a poll covers missed pings.
   // No player data travels over the channel (see lib/social/leaderboard-channel).
   const load = useCallback(() => loadBoard(huntId, realNamesOn), [huntId, realNamesOn]);
-  const { data: board, loading } = useLiveBoard(topic, load);
+  const { data: board, loading, failed, retry } = useLiveBoard(topic, load);
 
   // Drawn only while the switch is on AND the board on screen came with real
   // names, so switching off hides them at once, before the refetch lands.
@@ -255,6 +256,13 @@ export default function Leaderboard({ huntId, canShowRealNames = false }: Leader
             </div>
           ))}
         </div>
+      ) : failed ? (
+        // Never "No scores yet" for a board that did not load.
+        <LoadError
+          className="p-6"
+          message={`We couldn't load the ${huntId ? "hunt leaderboard" : "leaderboard"}. Check your connection and try again.`}
+          onRetry={retry}
+        />
       ) : entries.length === 0 ? (
         <div className="p-10 text-center">
           <Medal className="mx-auto mb-2 w-8 h-8 text-themed-muted" aria-hidden="true" />
