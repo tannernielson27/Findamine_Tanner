@@ -36,10 +36,12 @@
  * are on version 1. Which version a hunt uses: lib/hunts/scoring-version.ts.
  */
 
+import { MAX_ATTEMPTS, type ScoringMode } from "@/lib/hunts/attempt-limits";
+
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
-export type ScoringMode = "standard" | "binary" | "lenient" | "mastery";
+export type { ScoringMode };
 
 /** Every tunable number of version 2. Change them here and nowhere else. */
 export const SCORING_V2 = {
@@ -84,8 +86,8 @@ export const SCORING_V2 = {
     windowMs: 24 * HOUR_MS,
   },
 
-  /** Attempts allowed per scoring mode (same as version 1). */
-  maxAttempts: { standard: 5, binary: 1, lenient: 10, mastery: 99 },
+  /** Attempts allowed per scoring mode: the table version 1 uses too (lib/hunts/attempt-limits). */
+  maxAttempts: MAX_ATTEMPTS,
 } as const;
 
 /** A moment in time: a Date, an ISO string, or milliseconds since the epoch. */

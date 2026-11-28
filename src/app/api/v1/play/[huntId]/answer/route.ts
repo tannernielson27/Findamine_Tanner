@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { getGrowthMindsetMessage } from "@/lib/services/scoring";
+import { isFinalAttempt, maxAttemptsFor } from "@/lib/hunts/attempt-limits";
 import { scoreAnswer, totalSolveMs, type TimedCompletion } from "../../_lib/answer-scoring";
 import { awardReferralPoints } from "@/lib/services/referral";
 import { recordPrivacyNotice, type PrivacyNotice } from "@/lib/services/privacy-notice";
@@ -66,14 +67,16 @@ export async function POST(
     if (!completion?.arrived_at) throw new ApiError(400, "Must arrive at location first");
     if (completion.completed_at) throw new ApiError(409, "Already completed this find");
 
-    // Count previous attempts
+    // Count previous attempts. The limit is the hunt's scoring mode's
+    // (lib/hunts/attempt-limits): binary 1, standard 5, lenient 10, mastery 99.
+    // The last allowed answer ends the stop, right or wrong. If a creator
+    // lowered the limit after tries were used, the next answer ends it too,
+    // rather than leaving the stop stuck.
     const metadata = (completion.metadata || {}) as Record<string, unknown>;
     const attemptCount = ((metadata.attempt_count as number) || 0) + 1;
-    const maxAttempts = 5;
-
-    if (attemptCount > maxAttempts) {
-      throw new ApiError(400, "Maximum attempts reached");
-    }
+    const huntMetadata = (hunt?.metadata as Record<string, unknown> | null) ?? null;
+    const maxAttempts = maxAttemptsFor(huntMetadata);
+    const finalAttempt = isFinalAttempt(attemptCount, maxAttempts);
 
     const task = find?.tasks as unknown as {
       id: string;
@@ -106,7 +109,7 @@ export async function POST(
     // change once it has play sessions, so one board never mixes scales.
     const answeredAt = Date.now();
     const scored = scoreAnswer({
-      huntMetadata: (hunt?.metadata as Record<string, unknown> | null) ?? null,
+      huntMetadata,
       isCorrect,
       partialCredit,
       attemptNumber: attemptCount,
@@ -124,11 +127,13 @@ export async function POST(
     const gmMessage = getGrowthMindsetMessage(
       scored.feedbackType,
       ageBand,
-      attemptCount
+      attemptCount,
+      maxAttempts
     );
 
     // Update completion
-    const isNowComplete = isCorrect || attemptCount >= maxAttempts;
+    const isNowComplete = isCorrect || finalAttempt;
+    const canRetry = !isNowComplete;
 
     const { error: updateError } = await supabase
       .from("find_completions")
@@ -271,7 +276,9 @@ export async function POST(
         next_steps: gmMessage.nextSteps,
       },
       attempt: attemptCount,
-      can_retry: scored.canRetry,
+      // The hunt's limit, so the play screen can count down the tries left.
+      max_attempts: maxAttempts,
+      can_retry: canRetry,
       is_complete: isNowComplete,
       privacy_notice: privacyNotice,
       badges_earned: badgesEarned,

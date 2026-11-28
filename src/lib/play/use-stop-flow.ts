@@ -13,6 +13,7 @@ import type { PlaySession } from "@/lib/play/use-play-session";
 import type { PrivacyNotice } from "@/lib/services/privacy-notice";
 import { initialStep, stepAfterStart } from "@/lib/play/stop-state";
 import { navigationAids } from "@/lib/play/navigation-help";
+import { maxAttemptsFor } from "@/lib/hunts/attempt-limits";
 import type { AnswerFeedback, Find, HotCold, LocationConsent, StopStep } from "@/lib/play/play-types";
 
 export interface StopFlow extends GeoTracking, CheckIn {
@@ -26,6 +27,12 @@ export interface StopFlow extends GeoTracking, CheckIn {
   /** Scoring version 2: how long the stop took, from the server. Null otherwise. */
   solveMs: number | null;
   canRetry: boolean;
+  /** Answers used on this stop, as the server last reported (0 before the first). */
+  attempt: number;
+  /** Answers allowed per stop on this hunt (lib/hunts/attempt-limits). */
+  maxAttempts: number;
+  /** The stop ended because the last try was a miss. */
+  outOfTries: boolean;
   hotCold: HotCold | null;
   error: string | null;
   setError: (message: string | null) => void;
@@ -77,6 +84,11 @@ export function useStopFlow(
   const [breakdown, setBreakdown] = useState<Record<string, number> | null>(null);
   const [solveMs, setSolveMs] = useState<number | null>(null);
   const [canRetry, setCanRetry] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // The server's limit once it has answered; until then, the hunt's mode.
+  const [serverMaxAttempts, setServerMaxAttempts] = useState<number | null>(null);
+  const maxAttempts = serverMaxAttempts ?? maxAttemptsFor(huntMeta as Record<string, unknown>);
+  const [outOfTries, setOutOfTries] = useState(false);
   const [hotCold, setHotCold] = useState<HotCold | null>(null);
   const [error, setErrorState] = useState<string | null>(null);
   // Whether the player has agreed (via the location primer) to share their
@@ -134,6 +146,9 @@ export function useStopFlow(
     setBreakdown(null);
     setSolveMs(null);
     setCanRetry(false);
+    setAttempt(0);
+    setServerMaxAttempts(null);
+    setOutOfTries(false);
     setHotCold(null);
     setArrivedCelebrated(false);
     resetHints();
@@ -228,9 +243,13 @@ export function useStopFlow(
       setScore(resultScore);
       setBreakdown(resultBreakdown);
       setSolveMs(typeof data.solve_ms === "number" ? data.solve_ms : null);
-      setCanRetry(data.can_retry as boolean);
+      setCanRetry(data.can_retry === true);
+      if (typeof data.attempt === "number") setAttempt(data.attempt);
+      if (typeof data.max_attempts === "number") setServerMaxAttempts(data.max_attempts);
 
       if (data.is_complete) {
+        // A miss on the last try: the results screen says so.
+        setOutOfTries(resultFeedback?.type !== "correct");
         setCompletedFinds((prev) => new Set([...prev, currentFind.id]));
         void hapticSuccess();
         // Surface the payoff immediately — points land in the celebration, not
@@ -332,6 +351,9 @@ export function useStopFlow(
     breakdown,
     solveMs,
     canRetry,
+    attempt,
+    maxAttempts,
+    outOfTries,
     hotCold,
     error,
     setError,

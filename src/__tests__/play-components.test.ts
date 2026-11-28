@@ -312,6 +312,13 @@ describe("StopResults", () => {
     expect(html).not.toContain("text-[80px]");
   });
 
+  it("says the tries ran out when the last one was a miss, and still moves on", () => {
+    const html = render(createElement(StopResults, { ...base, phase: "feedback" as const, outOfTries: true }));
+    expect(html).toContain("No tries left on this one");
+    expect(html).toContain("Head to stop 4");
+    expect(render(createElement(StopResults, { ...base, phase: "feedback" as const }))).not.toContain("No tries left");
+  });
+
   it("keeps its buttons clear of the privacy notice toast", () => {
     const html = render(createElement(StopResults, { ...base, phase: "feedback" as const, noticeVisible: true }));
     expect(html).toContain("pb-[calc(152px+env(safe-area-inset-bottom))]");

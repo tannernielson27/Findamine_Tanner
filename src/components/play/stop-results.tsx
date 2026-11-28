@@ -19,6 +19,9 @@ import { STOP_MAX_SCORE } from "@/lib/hunts/scoring-version";
 const TOPO_RINGS =
   "repeating-radial-gradient(ellipse at 50% 30%, transparent 0 26px, rgba(255,255,255,0.06) 26px 27.5px)";
 
+/** Above the feedback when the last try was a miss. */
+export const OUT_OF_TRIES_LINE = "No tries left on this one";
+
 interface StopResultsProps {
   huntId: string | undefined;
   findId: string | undefined;
@@ -35,6 +38,8 @@ interface StopResultsProps {
   /** Scoring version 2: how long the stop took, "I'm ready" to the answer. */
   solveMs?: number | null;
   alreadyCompleted: boolean;
+  /** The stop ended on a missed last try: say so, so the move on is clear. */
+  outOfTries?: boolean;
   error: string | null;
   /** The privacy notice toast is up: keep the actions clear of it. */
   noticeVisible: boolean;
@@ -151,6 +156,9 @@ export function StopResults(props: StopResultsProps) {
         <div className="mt-6 w-full rounded-[20px] bg-white/10 px-[18px] py-4">
           {feedback && (
             <>
+              {props.outOfTries && (
+                <p className="mb-1 text-sm font-bold uppercase tracking-[0.04em] text-[#D6EFE0]">{OUT_OF_TRIES_LINE}</p>
+              )}
               <p className="text-lg font-bold">{feedback.main}</p>
               <p className="mt-1 text-base">{feedback.explanation}</p>
               {feedback.next_steps && <p className="mt-2 text-base italic">{feedback.next_steps}</p>}

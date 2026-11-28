@@ -195,6 +195,7 @@ export function PlayScreen({ huntId, session, flow, overlays }: PlayScreenProps)
           breakdown={flow.breakdown}
           solveMs={flow.solveMs}
           alreadyCompleted={completedFinds.has(currentFind?.id || "")}
+          outOfTries={flow.outOfTries}
           error={error}
           noticeVisible={!!flow.privacyNotice}
           uploadingPhoto={flow.uploadingPhoto}

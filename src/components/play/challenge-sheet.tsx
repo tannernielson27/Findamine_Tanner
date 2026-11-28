@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ReportProblem } from "@/components/play/report-problem";
 import { questionOf } from "@/components/play/challenge/types";
 import type { StopFlow } from "@/lib/play/use-stop-flow";
+import { attemptStatus, maxAttemptsForMode } from "@/lib/hunts/attempt-limits";
 import type { Find } from "@/lib/play/play-types";
 
 const TYPE_LABELS: Record<string, string> = {
@@ -38,6 +39,8 @@ interface ChallengeSheetProps {
 /** The stop's challenge, in a bottom sheet over the map so the player keeps their place. */
 export function ChallengeSheet({ huntId, stopNumber, find, flow, errorSlot }: ChallengeSheetProps) {
   const { hints, feedback, canRetry, answer, setAnswer, handleSubmitAnswer, submitting } = flow;
+  // "Attempt 2 of 5", "1 try left", and a heads-up before the last try.
+  const tries = attemptStatus(flow.attempt ?? 0, flow.maxAttempts ?? maxAttemptsForMode("standard"));
   const type = find?.tasks?.challenge_type || "short_text";
   const content = find?.tasks?.content || {};
   const question = questionOf(content);
@@ -96,8 +99,8 @@ export function ChallengeSheet({ huntId, stopNumber, find, flow, errorSlot }: Ch
         </div>
       )}
 
-      {/* Feedback from the previous attempt */}
-      {feedback && canRetry && (
+      {/* Feedback from the previous attempt: every miss shows, retry or not. */}
+      {feedback && (
         <div
           role="status"
           className={`rounded-2xl border-l-4 bg-white p-4 ${
@@ -106,6 +109,16 @@ export function ChallengeSheet({ huntId, stopNumber, find, flow, errorSlot }: Ch
         >
           <p className="text-base font-bold">{feedback.main}</p>
           <p className="mt-1 text-base">{feedback.explanation}</p>
+          {canRetry && tries.triesLeftText && (
+            <p className="mt-2 text-base font-semibold">{tries.triesLeftText}</p>
+          )}
+        </div>
+      )}
+
+      {(tries.label || tries.warning) && (
+        <div className="flex flex-col gap-0.5">
+          {tries.label && <p className="text-sm font-bold uppercase tracking-[0.04em] text-ink">{tries.label}</p>}
+          {tries.warning && <p className="text-base font-semibold text-[#9A3412]">{tries.warning}</p>}
         </div>
       )}
 
