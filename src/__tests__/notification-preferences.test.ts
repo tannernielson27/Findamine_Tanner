@@ -68,6 +68,10 @@ describe("offered notice types", () => {
     expect(new Set(types).size).toBe(types.length);
     expect(NOTICE_TYPE_OPTIONS.filter((o) => o.email).map((o) => o.type)).toEqual([HUNT_RELEASE_TYPE, HUNT_ENDING_TYPE]);
   });
+
+  it("does not offer privacy check-ins: their cadence is a study manipulation", () => {
+    expect(NOTICE_TYPE_OPTIONS.map((o) => o.type)).not.toContain(PRIVACY_CHECKIN_TYPE);
+  });
 });
 
 describe("parsePreferencesUpdate", () => {
@@ -214,7 +218,7 @@ describe("NotificationToggles", () => {
     const html = render("adult");
     expect(html).toContain(EMAIL_SETTING_LABEL);
     for (const o of NOTICE_TYPE_OPTIONS) expect(html).toContain(o.label);
-    // Four type checkboxes checked, the email one not.
+    // Every type checkbox checked, the email one not.
     expect(html.match(/checked=""/g)?.length).toBe(NOTICE_TYPE_OPTIONS.length);
   });
 

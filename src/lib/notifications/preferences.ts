@@ -8,7 +8,9 @@
  *   hunt_release / hunt_ending  -> cron/hunt-releases (in the app, and email when on)
  *   reengagement                -> cron/reengagement (in the app)
  *   privacy_checkin             -> cron/privacy-checkins (in the app)
- * Only types a sender actually honors are offered.
+ * Only types a sender actually honors are offered. privacy_checkin is NOT
+ * offered: check-in frequency is a study manipulation (honors privacy study),
+ * so players can't mute it from Settings.
  *
  * Quiet hours are accepted by the API for compatibility but nothing honors
  * them yet, so Settings doesn't offer them.
@@ -46,12 +48,6 @@ export const NOTICE_TYPE_OPTIONS: ReadonlyArray<NoticeTypeOption> = [
     type: NOTICE_TYPES.reengagement,
     label: "Come-back reminders",
     description: "A nudge when you haven't played in a few days.",
-    email: false,
-  },
-  {
-    type: NOTICE_TYPES.privacyCheckin,
-    label: "Privacy check-ins",
-    description: "A reminder to review who can see your profile.",
     email: false,
   },
 ];
