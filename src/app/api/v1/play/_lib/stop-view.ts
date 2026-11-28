@@ -102,6 +102,8 @@ export interface StartedStopOptions {
   arrived: boolean;
   /** The player has finished this stop: nothing about it is left to find. */
   completed: boolean;
+  /** The challenge-hint level already revealed (find_completions.hints_used). */
+  hintsUsed?: number | null;
 }
 
 /**
@@ -143,6 +145,7 @@ export function startedStopView(source: StopSource, startedAt: string, options: 
         ? { title: task.title, challenge_type: task.challenge_type, content: redactContent(task.content ?? {}) }
         : null,
     ...(task && !showChallenge ? { challenge_pending: true } : {}),
+    hints_used: options.hintsUsed ?? 0,
     primers: primerOf(source),
   };
 }

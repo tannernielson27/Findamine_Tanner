@@ -79,6 +79,7 @@ export async function POST(
           navigationHelp,
           arrived: !!started.completion.arrived_at,
           completed: !!started.completion.completed_at,
+          hintsUsed: started.completion.hints_used,
         }),
       },
       { status: started.alreadyStarted ? 200 : 201, headers: NO_STORE }

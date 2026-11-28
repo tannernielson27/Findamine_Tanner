@@ -60,6 +60,8 @@ export interface StopProgress {
   started_at: string | null;
   arrived_at: string | null;
   completed_at: string | null;
+  /** Challenge-hint level revealed so far. */
+  hints_used?: number | null;
   created_at: string;
 }
 
@@ -90,7 +92,7 @@ export interface SessionStops<F extends StopRow> {
 export const OUT_OF_ORDER_MESSAGE = "That stop isn't open yet. Finish your current stop first.";
 
 const BASE_FIND_COLUMNS = "id, sort_order, release_at";
-const PROGRESS_COLUMNS = "find_id, started_at, arrived_at, completed_at, created_at";
+const PROGRESS_COLUMNS = "find_id, started_at, arrived_at, completed_at, hints_used, created_at";
 
 async function loadSessionMetadata(supabase: SupabaseClient, session: SessionRef, route: string) {
   if (session.metadata !== undefined) return session.metadata;

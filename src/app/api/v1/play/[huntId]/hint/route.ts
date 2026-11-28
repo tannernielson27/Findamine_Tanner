@@ -5,6 +5,9 @@ import { playLimiter } from "@/lib/utils/rate-limit";
 import { assertStopOpen } from "../../_lib/stop-access";
 import { assertStopStarted } from "../../_lib/stop-start";
 import { assertChallengeReleased, clampHintLevel } from "../../_lib/challenge-access";
+import { internalError } from "@/lib/utils/internal-error";
+
+const ROUTE = "/api/v1/play/[huntId]/hint";
 
 /**
  * 4-level hint system:
@@ -12,6 +15,11 @@ import { assertChallengeReleased, clampHintLevel } from "../../_lib/challenge-ac
  * Level 2: Point toward relevant information
  * Level 3: Narrow down answer space
  * Level 4: Give answer structure with one piece missing
+ *
+ * find_completions.hints_used is the highest level revealed and is never
+ * lowered (as clue_hints_used in ../clue-hint). Asking for a level at or below
+ * it returns that hint again at no cost, which is how the play screen shows a
+ * paid hint again after a reload.
  */
 export async function POST(
   request: NextRequest,
@@ -43,10 +51,27 @@ export async function POST(
     if (!session) throw new ApiError(404, "No active play session");
 
     // Clue delivery: only the player's current stop (any stop in all-at-once mode).
-    const { navigationHelp } = await assertStopOpen(supabase, { huntId, userId: user.id, session, findId: find_id, route: "/api/v1/play/[huntId]/hint" });
+    const { navigationHelp } = await assertStopOpen(supabase, { huntId, userId: user.id, session, findId: find_id, route: ROUTE });
     // Challenge hints describe the stop: none before the stop is started, and
     // on Medium and Hard hunts none before the player has arrived.
-    assertChallengeReleased(navigationHelp, await assertStopStarted(supabase, session.id, find_id));
+    const completion = await assertStopStarted(supabase, session.id, find_id);
+    assertChallengeReleased(navigationHelp, completion);
+
+    // hints_used only goes up. A level at or below it is a re-read of a hint
+    // the player already has (after a reload, say): free, nothing recorded.
+    const usedBefore = completion.hints_used ?? 0;
+    const isNewLevel = hintLevel > usedBefore;
+    const hintsUsedNow = Math.max(usedBefore, hintLevel);
+    const recordLevel = async () => {
+      if (!isNewLevel) return;
+      // Conditional on the value read above, so a concurrent request for a
+      // lower level can't overwrite a higher one.
+      const update = supabase.from("find_completions").update({ hints_used: hintLevel }).eq("id", completion.id);
+      const { error: updateError } = await (completion.hints_used == null
+        ? update.is("hints_used", null)
+        : update.lt("hints_used", hintLevel));
+      if (updateError) throw internalError(ROUTE, updateError);
+    };
 
     // Get task content for this find
     const { data: find } = await supabase
@@ -68,19 +93,15 @@ export async function POST(
         .maybeSingle();
 
       if (cached) {
-        // Atomically increment usage count
-        await supabase.rpc("increment_hint_usage", {
-          p_cache_id: cached.id,
-        });
+        if (isNewLevel) {
+          // Atomically increment usage count
+          await supabase.rpc("increment_hint_usage", {
+            p_cache_id: cached.id,
+          });
+        }
+        await recordLevel();
 
-        // Update completion hints_used
-        await supabase
-          .from("find_completions")
-          .update({ hints_used: hintLevel })
-          .eq("play_session_id", session.id)
-          .eq("find_id", find_id);
-
-        return Response.json({ hint: cached.hint_text, level: hintLevel, source: "cache" });
+        return Response.json({ hint: cached.hint_text, level: hintLevel, hints_used: hintsUsedNow, source: "cache" });
       }
     }
 
@@ -101,24 +122,21 @@ export async function POST(
       hintText = genericHints[hintLevel - 1];
     }
 
-    // Update completion hints_used
-    await supabase
-      .from("find_completions")
-      .update({ hints_used: hintLevel })
-      .eq("play_session_id", session.id)
-      .eq("find_id", find_id);
+    await recordLevel();
 
-    // Log in feedback_log
-    await supabase.from("feedback_log").insert({
-      user_id: user.id,
-      feedback_text: hintText,
-      trigger_type: "hint_requested",
-      context_type: "find",
-      context_id: find_id,
-      generated_by: hints ? "template" : "template",
-    });
+    // Log in feedback_log (new hints only, not re-reads)
+    if (isNewLevel) {
+      await supabase.from("feedback_log").insert({
+        user_id: user.id,
+        feedback_text: hintText,
+        trigger_type: "hint_requested",
+        context_type: "find",
+        context_id: find_id,
+        generated_by: "template",
+      });
+    }
 
-    return Response.json({ hint: hintText, level: hintLevel, source: "template" });
+    return Response.json({ hint: hintText, level: hintLevel, hints_used: hintsUsedNow, source: "template" });
   } catch (error) {
     return errorResponse(error);
   }

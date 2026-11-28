@@ -475,6 +475,57 @@ describe("the other play routes hold a stop's details until it is started", () =
   });
 });
 
+describe("challenge hints: the level only goes up, and survives a reload", () => {
+  const begun = (extra: Row = {}) => completion("f0", { started_at: "2026-11-18T10:05:00.000Z", ...extra });
+  const askHint = (level: unknown) => challengeHint(req("POST", "/hint", { find_id: "f0", level }), playParams);
+  const hintsUsed = (db: SupabaseDouble) => db.table("find_completions").find((r) => r.find_id === "f0")?.hints_used;
+
+  it("raises hints_used to the level revealed", async () => {
+    const db = seed({ completions: [begun()] });
+    const res = await askHint(1);
+    expect(res.status).toBe(200);
+    expect((await res.json()).hint).toBe("Use your ears");
+    expect(hintsUsed(db)).toBe(1);
+    await askHint(2);
+    expect(hintsUsed(db)).toBe(2);
+  });
+
+  it("asking for a lower level after a higher one never lowers hints_used", async () => {
+    const db = seed({ completions: [begun({ hints_used: 3 })] });
+    const res = await askHint(1);
+    expect(res.status).toBe(200);
+    // Re-reading an earlier hint is free: the stored level stays where it was.
+    expect((await res.json()).hint).toBe("Use your ears");
+    expect(hintsUsed(db)).toBe(3);
+  });
+
+  it("re-reading the current level changes nothing and is not logged as a new request", async () => {
+    const db = seed({ completions: [begun({ hints_used: 2 })] });
+    const res = await askHint(2);
+    expect(res.status).toBe(200);
+    expect(hintsUsed(db)).toBe(2);
+    expect(db.table("feedback_log")).toEqual([]);
+  });
+
+  it("a row with no recorded hints (null) is raised like 0", async () => {
+    const db = seed({ completions: [begun({ hints_used: null })] });
+    await askHint(1);
+    expect(hintsUsed(db)).toBe(1);
+  });
+
+  it("the stops list carries hints_used, so a reload knows which hints are already paid for", async () => {
+    seed({ completions: [begun({ hints_used: 2 })] });
+    const body = await (await stops()).json();
+    expect(body.stops[0]).toMatchObject({ id: "f0", hints_used: 2 });
+  });
+
+  it("start-stop returns hints_used for a stop started earlier", async () => {
+    seed({ completions: [begun({ hints_used: 3 })] });
+    const body = await (await start("f0")).json();
+    expect(body.stop).toMatchObject({ id: "f0", hints_used: 3 });
+  });
+});
+
 describe("stopStartedAt", () => {
   const base = { started_at: null, arrived_at: null, created_at: "2026-11-18T10:01:00.000Z" };
 

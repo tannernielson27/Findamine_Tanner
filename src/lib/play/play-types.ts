@@ -55,6 +55,11 @@ export interface Find {
    * it until the player has arrived. Ask start-stop for the stop again then.
    */
   challenge_pending?: boolean;
+  /**
+   * Started stops: the challenge-hint level the player has already revealed
+   * (find_completions.hints_used). Re-reading those hints is free.
+   */
+  hints_used?: number;
   primers: { title: string; content: Record<string, unknown> } | null;
 }
 

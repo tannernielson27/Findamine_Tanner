@@ -81,7 +81,12 @@ export async function GET(
       const row = progress.get(find.id);
       const startedAt = stopStartedAt(row);
       return startedAt
-        ? startedStopView(find, startedAt, { navigationHelp, arrived: !!row?.arrived_at, completed: !!row?.completed_at })
+        ? startedStopView(find, startedAt, {
+            navigationHelp,
+            arrived: !!row?.arrived_at,
+            completed: !!row?.completed_at,
+            hintsUsed: row?.hints_used,
+          })
         : lockedStopView(find, isOpen(find.id), unreleasedAt(releaseMs(find.id), nowMs));
     });
 
