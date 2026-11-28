@@ -132,7 +132,7 @@ describe("what a notice says and where it goes", () => {
   });
 
   it("escapes a creator's hunt title in the email", () => {
-    const html = noticeEmailHtml(releaseMessage('<img src=x onerror="alert(1)">', 1), "https://example.test/play/h1");
+    const html = noticeEmailHtml(releaseMessage('<img src=x onerror="alert(1)">', 1), "https://example.test/play/h1", "https://example.test/settings#notifications");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
     expect(html).toContain('href="https://example.test/play/h1"');

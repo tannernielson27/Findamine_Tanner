@@ -15,6 +15,7 @@
  */
 
 import { formatInZone, stopReleaseMs, type HuntWindow } from "@/lib/hunts/schedule";
+import { EMAIL_SETTING_LABEL } from "@/lib/notifications/preferences";
 
 export const HUNT_RELEASE_TYPE = "hunt_release";
 export const HUNT_ENDING_TYPE = "hunt_ending";
@@ -119,12 +120,17 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
 
-/** A plain email for a notice. Every value is escaped: hunt titles are written by creators. */
-export function noticeEmailHtml(message: NoticeMessage, link: string): string {
+/**
+ * A plain email for a notice. Every value is escaped: hunt titles are written
+ * by creators. The footer names the setting as Settings shows it
+ * (lib/notifications/preferences.ts) and links to it.
+ */
+export function noticeEmailHtml(message: NoticeMessage, link: string, settingsLink: string): string {
   return [
     `<p><strong>${escapeHtml(message.title)}</strong></p>`,
     `<p>${escapeHtml(message.body)}</p>`,
     `<p><a href="${escapeHtml(link)}">Open the hunt</a></p>`,
-    `<p style="color:#666;font-size:12px">You get these because email notifications are on in your findamine settings.</p>`,
+    `<p style="color:#666;font-size:12px">You get these because ${escapeHtml(EMAIL_SETTING_LABEL)} is on in findamine under Settings, Notifications. ` +
+      `<a href="${escapeHtml(settingsLink)}" style="color:#666">Change your notification settings</a>.</p>`,
   ].join("\n");
 }

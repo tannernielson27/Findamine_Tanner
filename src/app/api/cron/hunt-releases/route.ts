@@ -25,6 +25,7 @@ import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/services/email";
 import { fetchAllByIds, fetchAllRows } from "@/lib/utils/paginate";
+import { NOTIFICATION_SETTINGS_PATH } from "@/lib/notifications/preferences";
 import { readHuntWindow, readScheduleTimeZone, type HuntWindow } from "@/lib/hunts/schedule";
 import {
   HUNT_ENDING_TYPE,
@@ -262,11 +263,12 @@ async function sendBatch(supabase: ServiceClient, huntId: string, batch: Pending
   // Email is the fallback for players who asked for it. A failed email is not
   // retried: the in-app notice is already there.
   const link = `${SITE_URL}${huntNoticeHref(HUNT_NOTICE_ENTITY, huntId)}`;
+  const settingsLink = `${SITE_URL}${NOTIFICATION_SETTINGS_PATH}`;
   const emails = claimed.filter((p) => p.email);
   for (let i = 0; i < emails.length; i += EMAIL_CONCURRENCY) {
     await Promise.allSettled(
       emails.slice(i, i + EMAIL_CONCURRENCY).map((p) =>
-        sendEmail({ to: p.email as string, subject: p.message.title, html: noticeEmailHtml(p.message, link) })
+        sendEmail({ to: p.email as string, subject: p.message.title, html: noticeEmailHtml(p.message, link, settingsLink) })
       )
     );
   }

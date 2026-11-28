@@ -7,7 +7,7 @@ import { Settings, RefreshCw, Shield, BookOpen, Users, Ban, FileText, ClipboardL
 import { restartOnboardingTour } from "@/components/layout/onboarding";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 import DeleteAccountSection from "./delete-account-section";
-import { PushSettings } from "@/components/native/push-settings";
+import { NotificationSettings } from "@/components/settings/notification-settings";
 
 export default function SettingsPage() {
   const [user, setUser] = useState<{ display_name: string; email: string; role: string } | null>(null);
@@ -212,8 +212,8 @@ export default function SettingsPage() {
         </Link>
       </div>
 
-      {/* iOS app only; renders nothing on the web and for child accounts. */}
-      <PushSettings role={user.role} />
+      {/* Every platform; holds the iOS push opt-in in the iOS app. */}
+      <NotificationSettings role={user.role} />
 
       <section
         aria-labelledby="legal-heading"

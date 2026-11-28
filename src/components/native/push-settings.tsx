@@ -12,8 +12,9 @@ const BUTTON =
   "inline-flex min-h-11 items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-brand hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50 transition";
 
 /**
- * Settings card for push notifications, shown only in the iOS app and never
- * for child accounts. Turning them on shows the notifications primer first;
+ * Push notifications for this device, inside Settings > Notifications
+ * (components/settings/notification-settings.tsx). Shown only in the iOS app
+ * and never for child accounts. Turning them on shows the notifications primer first;
  * the iOS prompt appears only after Continue. Nothing asks on first launch.
  */
 export function PushSettings({ role }: { role: string }) {
@@ -62,13 +63,10 @@ export function PushSettings({ role }: { role: string }) {
   }
 
   return (
-    <section
-      aria-labelledby="notifications-heading"
-      className="rounded-2xl bg-white border border-gray-100 shadow-sm p-6 mt-6 space-y-3"
-    >
-      <h2 id="notifications-heading" className="font-[family-name:var(--font-display)] font-semibold text-gray-900">
-        Notifications
-      </h2>
+    <div role="group" aria-labelledby="push-heading" className="border-t border-gray-100 pt-4 space-y-3">
+      <h3 id="push-heading" className="text-sm font-medium text-gray-800">
+        Push notifications on this device
+      </h3>
 
       {state === "denied" ? (
         <PermissionDeniedNotice kind="notifications" />
@@ -94,6 +92,6 @@ export function PushSettings({ role }: { role: string }) {
       <p role="status" className="text-xs text-gray-500">
         {message}
       </p>
-    </section>
+    </div>
   );
 }
