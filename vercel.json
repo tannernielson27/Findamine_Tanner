@@ -2,6 +2,12 @@
   "regions": ["sfo1"],
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "findamine-tanner.vercel.app" }],
+      "destination": "https://findamine.app/",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "findamine-tanner.vercel.app" }],
       "destination": "https://findamine.app/:path*",
