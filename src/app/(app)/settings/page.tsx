@@ -5,7 +5,7 @@ import { fetchMe, invalidateMe } from "@/lib/hooks/use-me";
 import Link from "next/link";
 import { Settings, RefreshCw, Shield, BookOpen, Users, Ban, FileText, ClipboardList } from "lucide-react";
 import { restartOnboardingTour } from "@/components/layout/onboarding";
-import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
+import { MISSION_PATH, PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 import DeleteAccountSection from "./delete-account-section";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 
@@ -222,6 +222,14 @@ export default function SettingsPage() {
         <h2 id="legal-heading" className="font-[family-name:var(--font-display)] font-semibold text-gray-900">
           Legal
         </h2>
+
+        <Link
+          href={MISSION_PATH}
+          className="flex items-center gap-2 text-sm text-brand hover:underline font-medium"
+        >
+          <BookOpen className="w-4 h-4" />
+          Mission, Values &amp; Research Provenance
+        </Link>
 
         <Link
           href={PRIVACY_PATH}
