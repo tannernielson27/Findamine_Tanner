@@ -5,6 +5,7 @@ import { socialLimiter } from "@/lib/utils/rate-limit";
 import { isChildAccount } from "@/lib/social/quick-pings";
 import { evaluateBoardFlag, type FlagReasonCategory } from "@/lib/social/boards";
 import { logger } from "@/lib/utils/logger";
+import { communityPhaseDReady, communityUnavailable } from "@/lib/social/community-release";
 
 const VALID_REASONS = new Set<FlagReasonCategory>([
   "harassment",
@@ -18,6 +19,7 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ postId: string }> }
 ) {
+  if (!communityPhaseDReady()) return communityUnavailable();
   try {
     const { postId } = await params;
     const user = await getAuthUser(request);

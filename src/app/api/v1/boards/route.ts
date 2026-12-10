@@ -13,6 +13,7 @@ import {
 import { evaluateMessageTone } from "@/lib/social/teammate-coach";
 import type { BoardScopeType } from "@/lib/social/boards";
 import { logger } from "@/lib/utils/logger";
+import { communityPhaseDReady, communityUnavailable } from "@/lib/social/community-release";
 
 const VALID_SCOPES = new Set<BoardScopeType>(["global", "hunt", "find"]);
 
@@ -35,6 +36,7 @@ function parseScope(params: URLSearchParams): {
 }
 
 export async function GET(request: NextRequest) {
+  if (!communityPhaseDReady()) return communityUnavailable();
   try {
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
@@ -91,6 +93,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!communityPhaseDReady()) return communityUnavailable();
   try {
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");

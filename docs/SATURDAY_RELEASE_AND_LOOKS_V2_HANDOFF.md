@@ -1,37 +1,38 @@
-# Saturday Release, Held PR Integration & Looks v2 Handoff Note
+# Saturday Release, Held PR Reconciliation & Looks v2 Handoff
 
-> **For Tanner & Agents:** Everything here is held in Draft PR #39 (`feat/mission-provenance-social-design`) and is **not** merged to `main` or deployed live while the Friday experiment runs. We carefully reviewed your work across `tannernielson27/Findamine_Tanner` and `mk-bold/findamine` (PRs #8, #20, #23–#44) so nothing you built is overwritten or ignored.
-
----
-
-## 1. Respecting & Preserving Your Existing Work
-* **`tanner/main` vs `mk-bold/main` (`093`–`096`):** We know `mk-bold/main` already carries `093_safety_liability.sql`, `094_second_hunt_prerequisite.sql`, `095_app_feedback.sql`, and `096_safety_hardening.sql`, plus `vercel.json` cron config and `legal-links.tsx` updates. PR #39 will be rebased onto `mk-bold/main` on Saturday without overwriting any of those.
-* **Migration Numbering:** Held PR #25 (`feat/responsive-journal`) uses `097_discovery_journal.sql`. Before running migrations on Saturday, we will renumber PR #39's `097`, `098`, and `099` migrations to `098`, `099`, `100` (after `097_discovery_journal.sql` lands).
-* **Capacitor Native Apps (`PR #8` & `PR #25`):** Because `capacitor.config.ts` loads `https://findamine.app` live, all web features automatically appear on iOS and Android once deployed. We only need to merge #8 + #25 and run our Simulator/Emulator responsive pass before App Store / Play Store submission.
+> **Status:** Held off `main` and production while the Friday experiment runs.  
+> **Note on PR #39 naming:** There are **two different PR #39s**—track them by repository:
+> - `tannernielson27/Findamine_Tanner#39` (`feat/mission-provenance-social-design`): `/mission`, Social Cohesion Phases A–C, and Phase D (currently **held at code level** via `communityPhaseDReady() === false`).
+> - `mk-bold/findamine#39` (`feat/opt-in-leagues`): Opt-In Friendly Leagues (held behind flag).
 
 ---
 
-## 2. Blending "Looks v2" with Your `PR #26` (`looks.ts`)
-Your architecture in `src/lib/themes/looks.ts` (`PALETTES`, `SHAPES`, `LOOK_FAMILIES`, `fm_look` cookie, WCAG contrast checks, and keeping appearance strictly separate from age-band permissions) is our foundation. For **Looks v2**, we plan 5 targeted visual upgrades on top of your code:
-1. **Keep your 3 Look Names & Palettes:** *Explorer* (≤12), *Pulse* Day/Night (13–17), and *Field Guide* (18+), with subtle contrast tweaks (darker `#1F1B4B` hard-lip shadow on Explorer cards; juniper-led emphasis on Field Guide).
-2. **Editorial Serif for Field Guide:** Swap `SHAPES.classic.fontDisplay` from `FREDOKA` to an editorial serif (`Fraunces` / `Newsreader`) so Explorer and Field Guide feel distinct, plus monospace for bearings/timers.
-3. **De-hardcode `PlayHud` & `HuntSummary`:** Replace hardcoded `bg-white` / `bg-juniper-deep` with `--hud-surface` / skin finish tokens so Pulse Night and Explorer carry through into gameplay and completion.
-4. **Illustrated SVG `PreviewTile`s in `LookPicker`:** Replace the abstract dot/bar tile with mini SVG trail scenes (keeping your Day/Night Pulse toggle).
-5. **Lightweight Motion:** Rive trail mascot reaction for Explorer, radar proximity ring for Pulse, draw-in topo contours + passport stamp for Field Guide, and dotLottie only for big celebration moments.
+## 1. Honest Reconciliation: What Is Ready vs. Held vs. Prototype
+
+| Workstream / Repo & PR | Actual Verified Status | What Remains Before Live Release |
+| :--- | :--- | :--- |
+| **`mk-bold/main` (`caef42f`)** | Live production base (already includes `093`–`096`, `vercel.json` cron config, `legal-links.tsx`) | Rebase `Findamine_Tanner#39` onto `mk-bold/main` on Saturday without overwriting `093`–`096` or cron config. |
+| **Mission & Social (`Findamine_Tanner#39`) — `/mission`, Phases A–C** | Implemented with unit tests (`19/19` passing) & `tsc --noEmit` passing | Rebase onto `mk-bold/main`, renumber `097`–`099` migrations cleanly after `097_discovery_journal.sql`, and run real end-to-end tests in browser/device. |
+| **Phase D (`Findamine_Tanner#39`) — `/community`, `/hunts/[id]/wrapup`, `/api/v1/boards*`** | **Held closed (`404`) by `communityPhaseDReady() === false`.** Moderation uses deterministic rules (not yet live LLM review), and the Shared Photo Mosaic is currently a preference/consent toggle rather than a full uploaded-photo gallery. | Finish real LLM moderation wiring, connect `TeamDebriefCard` / `computeCoopFinishBonus` into hunt completion summary, audit RLS/auth, and run end-to-end Playwright checks before flipping `communityPhaseDReady()`. |
+| **Discovery Journal & Responsive (`mk-bold/findamine#25`)** | Held draft PR (`097_discovery_journal.sql`, landscape explore map & scrollable offline fix) | Manual browser check on journal page; exclude/gate child access as designed. |
+| **Tanner's 3 Age Looks (`mk-bold/findamine#26`)** | Held draft PR (`looks.ts`: Explorer, Pulse Day/Night, Field Guide behind `FINDAMINE_LOOKS_ENABLED=1`) | Resolve Mark's 5 product decisions in PR #26, then layer **Looks v2** upgrades (Section 2 below). |
+| **Consent & KWS (`mk-bold/findamine#24, #36, #37`)** | Held draft PRs | Fix `#36` KWS webhook (`payload.status.verified` / `transactionId`), fix `#37` full-data child revocation/error handling, verify sandbox E2E before enabling. |
+| **Gameplay & Community PRs (`mk-bold/findamine#20, #23, #27–#35, #38–#44`)** | Individual held draft PRs (badges, celebration buddy, auth/TOTP/Turnstile/email fixes, team roles, leagues, branching, learning rules, clubs, reputation) | Audit cross-PR migration order, security/auth (`#31/#33/#34`), and wire roles/clubs/milestones into the live play loop. |
+| **iOS & Android Capacitor (`mk-bold/findamine#8`)** | Capacitor wrapper loading `https://findamine.app` live | Merge `#8` + `#25`, then test real iOS Simulator & Android Emulator across phone/tablet sizes, GPS, Camera, haptics, and store compliance before App Store / Play Store submission. |
 
 ---
 
-## 3. Summary of What Was Built in Draft PR #39 (Phases A–D + `/mission`)
-* **Public `/mission` Page:** Mission, Vision, 7 Core Values (anti-social-media, mental-health-first, anti-cognitive-offloading AI), and Feature-to-Research Provenance Matrix with honest `Live` / `Coming Soon` / `Planned` badges, linked in `LegalLinks` and `Settings`.
-* **Phase A:** COPPA-safe `Quick-Pings`, `Preset Reactions`, `Team Play Pact`, `social_interaction_events` telemetry (gated by study enrollment for minors), and DB RLS (`private.is_child_viewer()`).
-* **Phase B:** Private pre-send `Teammate Coach` + post-send `Edit` / `Take back` / `Reset` / `Check tone` repair loop.
-* **Phase C:** `computeTeamSpiritPoints` (anti-spam caps), `computeCoopFinishBonus`, `computeSharedMilestoneProgress`, `TeamDebriefCard`, and preset `team_shoutouts`.
-* **Phase D:** Multi-scope `CommunityBoard` (`global`, `hunt`, `find`), structured flagging with AI/rule moderation & creator/admin escalation (`evaluateBoardFlag`), and revisitable `HuntWrapupView` (Play-Style Archetypes, `N >= 4` Hunt Lessons, Famous Quotes, and explicit 13+ Photo Mosaic opt-in/hide toggle).
-* **Routes Wired:** `/community` (Global board) and `/hunts/[id]/wrapup` (revisitable Campfire Memory wrap-up).
+## 2. Blending "Looks v2" with Tanner's PR #26 (`looks.ts`)
+Tanner's `src/lib/themes/looks.ts` architecture (`PALETTES`, `SHAPES`, `LOOK_FAMILIES`, `fm_look` cookie, WCAG contrast checks, and keeping appearance strictly separate from permissions) stays as the foundation. Planned **Looks v2** upgrades on top of PR #26:
+1. Keep Tanner's 3 look names & palettes (*Explorer*, *Pulse Day/Night*, *Field Guide*), darkening Explorer card shadows (`#1F1B4B`) and shifting Field Guide emphasis toward juniper green.
+2. Give **Field Guide** an editorial **serif** display font instead of sharing Fredoka with kids, plus tabular monospace for bearings/timers.
+3. De-hardcode `PlayHud` and `HuntSummary` so Pulse Night and Explorer carry into active play and completion screens.
+4. Upgrade `LookPicker`'s `PreviewTile` from abstract dots to mini illustrated SVG trail scenes (keeping the Day/Night toggle).
+5. Add lightweight Rive/dotLottie celebration & proximity motion where appropriate, respecting `prefers-reduced-motion`.
 
 ---
 
-## 4. Saturday Merge & Deployment Checklist
-1. Merge `mk-bold/main` (`093`–`096`) + PR #25 (`097_discovery_journal.sql`) + PR #26 (`looks.ts`) + PR #8 (`findamine.app` Capacitor URL).
-2. Fix PR #36 KWS webhook (`payload.status.verified` / `transactionId`) and PR #37 full-data child revocation before enabling KWS.
-3. Rebase PR #39 onto updated `main`, renumber migrations `097`–`099` → `098`–`100`, push migrations, and verify `vitest` + `tsc --noEmit` + Playwright/Simulator smoke test.
+## 3. Saturday Merge Order (Verify Against Live `mk-bold/main` Before Executing)
+1. Audit and merge live bugfixes & consent prerequisites (`#31`, `#35`, `#20`, `#27`, `#24`, fixed `#36`/`#37`).
+2. Merge `#25` (`097_discovery_journal.sql`), `#26` (`looks.ts`), and `#8` (Capacitor `findamine.app` URL).
+3. Rebase `Findamine_Tanner#39` onto updated `mk-bold/main`, renumber `097`–`099` → `098`–`100` (after verifying `supabase/migrations/`), push migrations, and test Web + iOS + Android end-to-end.

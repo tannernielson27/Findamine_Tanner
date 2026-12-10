@@ -1,11 +1,14 @@
 import { BackButton } from "@/components/ui/back-button";
 import HuntWrapupView from "@/components/play/hunt-wrapup-view";
+import { notFound } from "next/navigation";
+import { communityPhaseDReady } from "@/lib/social/community-release";
 
 export default async function HuntWrapupPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  if (!communityPhaseDReady()) notFound();
   const { id } = await params;
 
   return (

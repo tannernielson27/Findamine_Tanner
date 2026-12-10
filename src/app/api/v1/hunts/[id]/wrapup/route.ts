@@ -2,7 +2,12 @@ import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { isChildAccount } from "@/lib/social/quick-pings";
-import { computeHuntLessons, computePlayerArchetype } from "@/lib/social/boards";
+import {
+  computeHuntLessons,
+  computePlayerArchetype,
+  type HuntTeamAggregate,
+} from "@/lib/social/boards";
+import { communityPhaseDReady, communityUnavailable } from "@/lib/social/community-release";
 import { logger } from "@/lib/utils/logger";
 
 export async function GET(
@@ -10,6 +15,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!communityPhaseDReady()) return communityUnavailable();
+
     const { id: huntId } = await params;
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
@@ -17,7 +24,14 @@ export async function GET(
 
     const supabase = await createSupabaseServiceClient();
 
-    const [{ data: prefs }, { data: quotes }] = await Promise.all([
+    const [
+      { data: prefs },
+      { data: quotes },
+      { data: userSession },
+      { data: huntFinds },
+      { data: teamMemberRow },
+      { data: huntTeams },
+    ] = await Promise.all([
       supabase
         .from("hunt_wrapup_preferences")
         .select("share_photos_in_mosaic, share_results_anonymously")
@@ -33,16 +47,125 @@ export async function GET(
         .eq("moderation_status", "approved")
         .order("created_at", { ascending: false })
         .limit(8),
+      supabase
+        .from("play_sessions")
+        .select("id, finds_completed, total_score, started_at, completed_at")
+        .eq("hunt_id", huntId)
+        .eq("user_id", user.id)
+        .order("started_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("finds")
+        .select("id")
+        .eq("hunt_id", huntId),
+      supabase
+        .from("team_members")
+        .select("team_id, teams!inner(hunt_id)")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .eq("teams.hunt_id", huntId)
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("teams")
+        .select("id")
+        .eq("hunt_id", huntId),
     ]);
 
+    const totalFinds = (huntFinds || []).length;
+    const completedFinds = Number(userSession?.finds_completed ?? 0);
+    const accuracyPercent =
+      totalFinds > 0 ? Math.min(100, Math.round((completedFinds / totalFinds) * 100)) : 0;
+
+    let pingsAndReactionsSent = 0;
+    const userTeamId = (teamMemberRow?.team_id as string | undefined) ?? null;
+    if (userTeamId) {
+      const [{ count: msgCount }, { count: reactCount }] = await Promise.all([
+        supabase
+          .from("team_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("team_id", userTeamId)
+          .eq("user_id", user.id),
+        supabase
+          .from("team_message_reactions")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.id),
+      ]);
+      pingsAndReactionsSent = (msgCount ?? 0) + (reactCount ?? 0);
+    }
+
     const archetype = computePlayerArchetype({
-      accuracyPercent: 90,
-      pingsAndReactionsSent: 0,
-      teamTogetherPercent: 80,
+      accuracyPercent,
+      pingsAndReactionsSent,
+      teamTogetherPercent: userTeamId ? 80 : 0,
       parallelStopsCovered: 0,
     });
 
-    const lessons = computeHuntLessons([]);
+    // Aggregate team lessons only from real completed sessions on this hunt
+    const teamAggregates: HuntTeamAggregate[] = [];
+    const teamIds = (huntTeams || []).map((t) => t.id as string);
+    if (teamIds.length >= 4) {
+      const { data: allSessions } = await supabase
+        .from("play_sessions")
+        .select("user_id, finds_completed, started_at, completed_at")
+        .eq("hunt_id", huntId)
+        .eq("status", "completed");
+
+      const sessionByUser = new Map(
+        (allSessions || []).map((s) => [s.user_id as string, s])
+      );
+
+      for (const tid of teamIds) {
+        const [{ data: members }, { count: teamMsgs }] = await Promise.all([
+          supabase
+            .from("team_members")
+            .select("user_id")
+            .eq("team_id", tid)
+            .eq("status", "active"),
+          supabase
+            .from("team_messages")
+            .select("id", { count: "exact", head: true })
+            .eq("team_id", tid),
+        ]);
+        const memberSessions = (members || [])
+          .map((m) => sessionByUser.get(m.user_id as string))
+          .filter((s): s is NonNullable<typeof s> => Boolean(s));
+        if (memberSessions.length === 0) continue;
+
+        const avgDuration =
+          memberSessions.reduce((sum, s) => {
+            if (!s.started_at || !s.completed_at) return sum;
+            return (
+              sum +
+              Math.max(
+                1,
+                (new Date(s.completed_at as string).getTime() -
+                  new Date(s.started_at as string).getTime()) /
+                  60000
+              )
+            );
+          }, 0) / memberSessions.length;
+
+        const avgAcc =
+          totalFinds > 0
+            ? memberSessions.reduce(
+                (sum, s) =>
+                  sum + Math.min(100, (Number(s.finds_completed ?? 0) / totalFinds) * 100),
+                0
+              ) / memberSessions.length
+            : 0;
+
+        teamAggregates.push({
+          strategy: memberSessions.length >= 2 ? "together" : "split_up",
+          usedMessaging: (teamMsgs ?? 0) > 0,
+          durationMinutes: avgDuration,
+          accuracyPercent: avgAcc,
+        });
+      }
+    }
+
+    const lessons = computeHuntLessons(teamAggregates);
 
     return Response.json({
       hunt_id: huntId,
@@ -65,6 +188,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!communityPhaseDReady()) return communityUnavailable();
+
     const { id: huntId } = await params;
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");

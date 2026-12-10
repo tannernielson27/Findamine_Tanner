@@ -5,6 +5,7 @@ import { Trophy } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { CountUp } from "@/components/ui/count-up";
 import type { HuntSummaryData } from "@/lib/play/play-types";
+import { communityPhaseDReady } from "@/lib/social/community-release";
 
 interface HuntSummaryProps {
   huntId?: string;
@@ -84,7 +85,7 @@ export function HuntSummary({ huntId, summary, totalStops, hideScores }: HuntSum
 
       <div className="min-h-8 flex-1" />
 
-      {huntId && (
+      {huntId && communityPhaseDReady() && (
         <ButtonLink href={`/hunts/${huntId}/wrapup`} variant="light" size="xl" block className="mb-3">
           View Campfire Wrap-Up &amp; Memory Board
         </ButtonLink>

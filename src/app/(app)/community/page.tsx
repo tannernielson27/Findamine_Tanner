@@ -2,8 +2,11 @@ import Link from "next/link";
 import { BackButton } from "@/components/ui/back-button";
 import CommunityBoard from "@/components/social/community-board";
 import { MISSION_PATH } from "@/lib/constants/legal";
+import { notFound } from "next/navigation";
+import { communityPhaseDReady } from "@/lib/social/community-release";
 
 export default function CommunityBoardPage() {
+  if (!communityPhaseDReady()) notFound();
   return (
     <main className="mx-auto max-w-2xl px-4 py-6 space-y-4">
       <div className="flex items-center justify-between gap-3">
