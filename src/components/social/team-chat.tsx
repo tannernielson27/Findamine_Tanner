@@ -67,7 +67,9 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
   const [resetMenuMsgId, setResetMenuMsgId] = useState<string | null>(null);
   const hiddenRef = useRef<Set<string>>(new Set());
   const canSendTextRef = useRef(true);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const coachFirstBtnRef = useRef<HTMLButtonElement>(null);
+  const editInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     canSendTextRef.current = canSendText;
@@ -123,19 +125,40 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
   }, [teamId]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = listRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    if (!nearBottom) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: reduced ? "auto" : "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    if (coach) coachFirstBtnRef.current?.focus();
+  }, [coach]);
+
+  useEffect(() => {
+    if (editingMsgId) editInputRef.current?.focus();
+  }, [editingMsgId]);
 
   const parsedClue = clueIndex ? Number(clueIndex) : null;
 
   const handleAcceptPact = async () => {
     if (acceptingPact) return;
     setAcceptingPact(true);
+    setSendError("");
     try {
       const res = await fetch(`/api/v1/teams/${teamId}/pact`, { method: "POST" });
       if (res.ok) {
         setPactAccepted(true);
+        setNotice("Team Play Pact accepted.");
+      } else {
+        setSendError("Couldn't save your Team Play Pact. Try again.");
       }
+    } catch {
+      setSendError("Couldn't save your Team Play Pact. Try again.");
     } finally {
       setAcceptingPact(false);
     }
@@ -255,74 +278,108 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
   };
 
   const handleToggleReaction = async (messageId: string, reactionKey: ReactionKey) => {
-    const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}/react`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reaction_key: reactionKey }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setReactions((prev) => ({
-        ...prev,
-        [messageId]: data.reactions || {},
-      }));
+    setSendError("");
+    try {
+      const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}/react`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reaction_key: reactionKey }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setReactions((prev) => ({
+          ...prev,
+          [messageId]: data.reactions || {},
+        }));
+      } else {
+        setSendError("Couldn't save that reaction. Try again.");
+      }
+    } catch {
+      setSendError("Couldn't save that reaction. Try again.");
     }
   };
 
   const handleSaveEdit = async (messageId: string) => {
     const trimmed = editDraft.trim();
     if (!trimmed) return;
-    const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "edit", message: trimmed }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data.message) {
-      setMessages((prev) => prev.map((m) => (m.id === messageId ? data.message : m)));
-      setEditingMsgId(null);
-      setEditDraft("");
-      setNotice("Message updated.");
-    } else {
-      setSendError(socialErrorMessage(res.status, data.error, "Couldn't update that message."));
+    setSendError("");
+    try {
+      const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "edit", message: trimmed }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.message) {
+        setMessages((prev) => prev.map((m) => (m.id === messageId ? data.message : m)));
+        setEditingMsgId(null);
+        setEditDraft("");
+        setNotice("Message updated.");
+      } else {
+        setSendError(socialErrorMessage(res.status, data.error, "Couldn't update that message."));
+      }
+    } catch {
+      setSendError("Couldn't update that message.");
     }
   };
 
   const handleRetract = async (messageId: string) => {
-    const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "retract" }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data.message) {
-      setMessages((prev) => prev.map((m) => (m.id === messageId ? data.message : m)));
-      setResetMenuMsgId(null);
-      setNotice("Message taken back.");
+    setSendError("");
+    try {
+      const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "retract" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.message) {
+        setMessages((prev) => prev.map((m) => (m.id === messageId ? data.message : m)));
+        setResetMenuMsgId(null);
+        setNotice("Message taken back.");
+      } else {
+        setSendError(socialErrorMessage(res.status, data.error, "Couldn't take back that message."));
+      }
+    } catch {
+      setSendError("Couldn't take back that message.");
     }
   };
 
   const handleSendReset = async (messageId: string, resetKey: string) => {
-    const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "reset", reset_key: resetKey }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data.message) {
-      setMessages((prev) => [...prev, data.message]);
-      setResetMenuMsgId(null);
+    setSendError("");
+    try {
+      const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset", reset_key: resetKey }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.message) {
+        setMessages((prev) => [...prev, data.message]);
+        setResetMenuMsgId(null);
+        setNotice("Reset message sent.");
+      } else {
+        setSendError(socialErrorMessage(res.status, data.error, "Couldn't send reset message."));
+      }
+    } catch {
+      setSendError("Couldn't send reset message.");
     }
   };
 
   const handleCheckTone = async (messageId: string) => {
-    const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "check_tone" }),
-    });
-    if (res.ok) {
-      setNotice("Thanks for speaking up kindly. You can also send a team Quick-Ping to reset the vibe.");
+    setSendError("");
+    try {
+      const res = await fetch(`/api/v1/teams/${teamId}/chat/${messageId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "check_tone" }),
+      });
+      if (res.ok) {
+        setNotice("Thanks for speaking up kindly. You can also send a team Quick-Ping to reset the vibe.");
+      } else {
+        setSendError("Couldn't send tone check. Try again.");
+      }
+    } catch {
+      setSendError("Couldn't send tone check. Try again.");
     }
   };
 
@@ -342,14 +399,14 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
   };
 
   return (
-    <div className="flex flex-col rounded-lg border border-gray-200 bg-white">
+    <div className="flex flex-col rounded-lg border border-themed-border bg-surface text-themed-text">
       {!loading && !pactAccepted && (
         <div className="border-b border-sky-200 bg-sky-50 px-4 py-3">
-          <div className="flex items-start gap-2.5">
-            <Handshake className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
-            <div className="flex-1">
-              <p className="text-xs font-semibold text-sky-900">Team Play Pact</p>
-              <ul className="mt-1 space-y-0.5 text-xs text-sky-800">
+          <div className="flex flex-wrap items-start gap-2.5">
+            <Handshake className="mt-0.5 h-4 w-4 shrink-0 text-sky-800" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-sky-950">Team Play Pact</p>
+              <ul className="mt-1 space-y-0.5 text-xs text-sky-900">
                 {TEAM_PLAY_PACT_ITEMS.map((item, idx) => (
                   <li key={idx}>
                     {idx + 1}. {item}
@@ -361,7 +418,7 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
               type="button"
               onClick={handleAcceptPact}
               disabled={acceptingPact}
-              className="shrink-0 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+              className="min-h-11 shrink-0 rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50"
             >
               {acceptingPact ? "Saving..." : "I'm in!"}
             </button>
@@ -370,7 +427,13 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
       )}
 
       {/* Messages area */}
-      <div className="h-[340px] overflow-y-auto p-4 space-y-3">
+      <div
+        ref={listRef}
+        role="log"
+        aria-live="polite"
+        aria-label="Team chat"
+        className="h-[340px] overflow-y-auto p-4 space-y-3"
+      >
         {loading ? (
           <div className="fm-shimmer space-y-2">
             {[...Array(3)].map((_, i) => (
@@ -378,7 +441,7 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
             ))}
           </div>
         ) : messages.length === 0 ? (
-          <p className="text-sm text-gray-500 text-center py-8">
+          <p className="text-sm text-gray-700 text-center py-8">
             No messages yet. Tap a Quick-Ping below to check in with your team!
           </p>
         ) : (
@@ -388,21 +451,22 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
             const isReset = msg.message_type === "repair_reset";
             const isRetracted = Boolean(msg.retracted_at);
             const msgReactions = reactions[msg.id] || {};
+            const resetPanelId = `reset-panel-${msg.id}`;
             return (
               <div key={msg.id} className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[85%] rounded-lg px-3 py-2 ${
+                  className={`max-w-[88%] rounded-lg px-3 py-2 ${
                     isReset
-                      ? "border border-amber-200 bg-amber-50 text-amber-950"
+                      ? "border border-amber-300 bg-amber-50 text-amber-950"
                       : isQuickPing
-                        ? "border border-emerald-200 bg-emerald-50 text-emerald-950"
+                        ? "border border-emerald-300 bg-emerald-50 text-emerald-950"
                         : isMe
-                          ? "bg-sky-100 text-sky-900"
+                          ? "bg-sky-100 text-sky-950"
                           : "bg-gray-100 text-gray-900"
                   }`}
                 >
                   {!isMe && (
-                    <p className="text-xs font-medium text-gray-500 mb-0.5">
+                    <p className="text-xs font-medium text-gray-700 mb-0.5">
                       {msg.users?.id &&
                       msg.users.display_name &&
                       canViewField(msg.users.profile_visibility, "team", "display_name") ? (
@@ -416,41 +480,46 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
                   )}
 
                   {editingMsgId === msg.id ? (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <input
+                        ref={editInputRef}
                         value={editDraft}
                         onChange={(e) => setEditDraft(e.target.value.slice(0, 280))}
-                        className="w-full rounded border border-sky-300 bg-white px-2 py-1 text-sm text-gray-900"
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") setEditingMsgId(null);
+                          if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSaveEdit(msg.id);
+                        }}
+                        className="min-h-11 w-full rounded border border-sky-400 bg-white px-3 py-2 text-base text-gray-900"
                         aria-label="Edit message"
                       />
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={() => handleSaveEdit(msg.id)}
-                          className="rounded bg-sky-600 px-2 py-1 text-xs font-medium text-white hover:bg-sky-700"
+                          className="min-h-11 rounded bg-sky-700 px-3 py-2 text-sm font-medium text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingMsgId(null)}
-                          className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700"
+                          className="min-h-11 rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                         >
                           Cancel
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <p className={`text-sm ${isRetracted ? "italic text-gray-500" : ""}`}>
+                    <p className={`text-sm ${isRetracted ? "italic text-gray-700" : ""}`}>
                       {msg.message}
                       {msg.edited_at && !isRetracted && (
-                        <span className="ml-1.5 text-[10px] text-gray-500">(edited)</span>
+                        <span className="ml-1.5 text-xs text-gray-700">(edited)</span>
                       )}
                     </p>
                   )}
 
                   {!isRetracted && (
-                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       {PRESET_REACTIONS.map((reaction) => {
                         const info = msgReactions[reaction.key];
                         const count = info?.count ?? 0;
@@ -462,15 +531,13 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
                             onClick={() => handleToggleReaction(msg.id, reaction.key)}
                             aria-label={`${reaction.label} reaction (${count})`}
                             aria-pressed={active}
-                            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] transition-colors ${
+                            className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border px-2.5 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${
                               active
-                                ? "bg-sky-600 text-white"
-                                : count > 0
-                                  ? "bg-white/80 text-gray-700 border border-gray-200 hover:bg-gray-50"
-                                  : "text-gray-400 hover:bg-white/70 hover:text-gray-700"
+                                ? "border-sky-700 bg-sky-700 text-white"
+                                : "border-gray-300 bg-white text-gray-800 hover:bg-gray-50"
                             }`}
                           >
-                            <span>{reaction.emoji}</span>
+                            <span aria-hidden="true">{reaction.emoji}</span>
                             {count > 0 && <span>{count}</span>}
                           </button>
                         );
@@ -478,8 +545,8 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
                     </div>
                   )}
 
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                    <p className="text-[10px] text-gray-500">
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <p className="text-xs text-gray-700">
                       {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </p>
                     {isMe && !isQuickPing && !isReset && !isRetracted && canSendText && (
@@ -490,25 +557,27 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
                             setEditingMsgId(msg.id);
                             setEditDraft(msg.message);
                           }}
-                          className="inline-flex items-center gap-0.5 text-[10px] font-medium text-sky-800 hover:underline"
+                          className="inline-flex min-h-11 items-center gap-1 rounded px-2 text-xs font-medium text-sky-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                         >
-                          <Pencil className="h-2.5 w-2.5" aria-hidden="true" />
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => handleRetract(msg.id)}
-                          className="inline-flex items-center gap-0.5 text-[10px] font-medium text-gray-600 hover:underline"
+                          className="inline-flex min-h-11 items-center gap-1 rounded px-2 text-xs font-medium text-gray-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                         >
-                          <Undo2 className="h-2.5 w-2.5" aria-hidden="true" />
+                          <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Take back
                         </button>
                         <button
                           type="button"
+                          aria-expanded={resetMenuMsgId === msg.id}
+                          aria-controls={resetPanelId}
                           onClick={() => setResetMenuMsgId(resetMenuMsgId === msg.id ? null : msg.id)}
-                          className="inline-flex items-center gap-0.5 text-[10px] font-medium text-amber-800 hover:underline"
+                          className="inline-flex min-h-11 items-center gap-1 rounded px-2 text-xs font-medium text-amber-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                         >
-                          <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                           Reset
                         </button>
                       </>
@@ -518,7 +587,7 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
                         <button
                           type="button"
                           onClick={() => handleCheckTone(msg.id)}
-                          className="text-[10px] font-medium text-amber-800 hover:underline"
+                          className="inline-flex min-h-11 items-center rounded px-2 text-xs font-medium text-amber-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                         >
                           Check tone
                         </button>
@@ -526,9 +595,9 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
                           type="button"
                           onClick={() => setReporting(msg)}
                           aria-label="Report this message"
-                          className="-my-2 inline-flex min-h-8 items-center gap-1 rounded px-1 text-[10px] font-medium text-gray-500 transition-colors hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                          className="inline-flex min-h-11 items-center gap-1 rounded px-2 text-xs font-medium text-gray-700 transition-colors hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                         >
-                          <Flag className="h-3 w-3" aria-hidden="true" />
+                          <Flag className="h-3.5 w-3.5" aria-hidden="true" />
                           Report
                         </button>
                       </>
@@ -536,15 +605,18 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
                   </div>
 
                   {resetMenuMsgId === msg.id && (
-                    <div className="mt-2 space-y-1 rounded-md border border-amber-200 bg-amber-50 p-2">
-                      <p className="text-[11px] font-medium text-amber-900">Send a quick reset:</p>
-                      <div className="flex flex-col gap-1">
+                    <div
+                      id={resetPanelId}
+                      className="mt-2 space-y-1.5 rounded-md border border-amber-300 bg-amber-50 p-2"
+                    >
+                      <p className="text-xs font-medium text-amber-950">Send a quick reset:</p>
+                      <div className="flex flex-col gap-1.5">
                         {RESET_CHIPS.map((chip) => (
                           <button
                             key={chip.key}
                             type="button"
                             onClick={() => handleSendReset(msg.id, chip.key)}
-                            className="rounded border border-amber-300 bg-white px-2 py-1 text-left text-xs text-gray-800 hover:bg-amber-100"
+                            className="min-h-11 rounded border border-amber-300 bg-white px-3 py-2 text-left text-sm text-gray-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                           >
                             {chip.label}
                           </button>
@@ -557,35 +629,38 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
             );
           })
         )}
-        <div ref={bottomRef} />
       </div>
 
-      {notice && (
-        <p role="status" className="border-t border-gray-200 px-3 py-2 text-xs text-gray-600">
-          {notice}
-        </p>
-      )}
+      {/* Persistent status region for screen readers */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={notice ? "border-t border-gray-200 px-3 py-2 text-xs text-gray-800" : "sr-only"}
+      >
+        {notice}
+      </p>
 
       {/* Private Pre-Send Teammate Coach card */}
       {coach && (
-        <div className="border-t border-amber-200 bg-amber-50 px-3 py-3 space-y-2">
+        <div className="border-t border-amber-300 bg-amber-50 px-3 py-3 space-y-2">
           <div className="flex items-start gap-2">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" aria-hidden="true" />
             <div className="flex-1">
               <p className="text-xs font-semibold text-amber-950">Teammate Coach (private to you)</p>
-              <p className="text-xs text-amber-900">{coach.prompt}</p>
+              <p className="text-xs text-amber-950">{coach.prompt}</p>
             </div>
           </div>
-          <div className="space-y-1">
-            {coach.alternatives.map((alt) => (
+          <div className="space-y-1.5">
+            {coach.alternatives.map((alt, idx) => (
               <button
                 key={alt}
+                ref={idx === 0 ? coachFirstBtnRef : undefined}
                 type="button"
                 disabled={sending}
                 onClick={() =>
                   postTextMessage(alt, { outcome: "accepted_rewrite", category: coach.category })
                 }
-                className="block w-full rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-left text-xs text-gray-800 hover:bg-amber-100"
+                className="block min-h-11 w-full rounded-md border border-amber-300 bg-white px-3 py-2 text-left text-sm text-gray-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
               >
                 Use: &ldquo;{alt}&rdquo;
               </button>
@@ -598,7 +673,7 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
                 setCoachEditedFrom(coach.category ?? null);
                 setCoach(null);
               }}
-              className="rounded border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              className="min-h-11 rounded border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
             >
               Edit my own
             </button>
@@ -611,7 +686,7 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
                   category: coach.category,
                 })
               }
-              className="rounded px-2.5 py-1 text-xs text-gray-600 hover:underline"
+              className="min-h-11 rounded px-3 py-2 text-sm text-gray-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
             >
               Send original anyway
             </button>
@@ -620,16 +695,16 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
       )}
 
       {/* Quick-Ping strip (all ages, including under-13 explorer accounts) */}
-      <div className="border-t border-gray-200 bg-gray-50 px-3 py-2">
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-gray-600">Quick-Pings</span>
-          <label className="flex items-center gap-1 text-[11px] text-gray-600">
+      <div className="border-t border-themed-border bg-gray-50 px-3 py-2.5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-medium text-gray-800">Quick-Pings</span>
+          <label className="flex items-center gap-1.5 text-xs text-gray-800">
             <span>Tag clue:</span>
             <select
               value={clueIndex}
               onChange={(e) => setClueIndex(e.target.value)}
               aria-label="Tag clue number"
-              className="rounded border border-gray-300 bg-white px-1.5 py-0.5 text-[11px]"
+              className="min-h-11 rounded border border-gray-300 bg-white px-2.5 py-1.5 text-base text-gray-900"
             >
               <option value="">None</option>
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
@@ -640,20 +715,22 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
             </select>
           </label>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div className="flex flex-wrap gap-2">
           {QUICK_PINGS.map((ping) => (
             <button
               key={ping.key}
               type="button"
               disabled={sending}
               onClick={() => handleQuickPing(ping.key)}
-              className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
+              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50 ${
                 ping.isDeescalation
-                  ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                  : "border-gray-300 bg-white text-gray-800 hover:bg-sky-50 hover:border-sky-300"
+                  ? "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
+                  : "border-gray-300 bg-white text-gray-900 hover:bg-sky-50 hover:border-sky-400"
               }`}
             >
-              <span className="mr-1">{ping.emoji}</span>
+              <span aria-hidden="true" className="mr-1.5">
+                {ping.emoji}
+              </span>
               {ping.label}
             </button>
           ))}
@@ -663,27 +740,30 @@ export default function TeamChat({ teamId, currentUserId }: TeamChatProps) {
       {/* Free-text input area (disabled for under-13 child accounts) */}
       {canSendText ? (
         <>
-          <div className="border-t border-gray-200 p-3 flex gap-2">
+          <div className="border-t border-themed-border p-3 flex gap-2">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value.slice(0, 280))}
-              onKeyDown={(e) => e.key === "Enter" && handleSend()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSend();
+              }}
               placeholder="Type a message..."
               aria-label="Chat message"
-              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="min-h-11 flex-1 rounded-md border border-gray-300 px-3 py-2 text-base focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600"
             />
             <button
+              type="button"
               onClick={handleSend}
               disabled={!input.trim() || sending}
-              className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+              className="min-h-11 rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50"
             >
               Send
             </button>
           </div>
-          <p className="text-[10px] text-gray-500 text-right px-3 pb-1">{input.length}/280</p>
+          <p className="text-xs text-gray-700 text-right px-3 pb-2">{input.length}/280</p>
         </>
       ) : (
-        <p className="border-t border-gray-200 px-3 py-2 text-xs text-gray-500">
+        <p className="border-t border-themed-border px-3 py-2.5 text-xs text-gray-700">
           Quick-Pings &amp; Reactions keep team chat safe for explorers under 13.
         </p>
       )}

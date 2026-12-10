@@ -15,8 +15,11 @@ const SECTIONS = [
   { id: "provenance", title: "Feature-to-Research Provenance" },
 ] as const;
 
+type FeatureStatus = "Live" | "Coming Soon" | "Planned";
+
 interface ProvenanceRow {
   feature: string;
+  status: FeatureStatus;
   research: string;
   outcome: string;
 }
@@ -24,66 +27,79 @@ interface ProvenanceRow {
 const PROVENANCE_ROWS: readonly ProvenanceRow[] = [
   {
     feature: "GPS Real-World Hunts & Hot/Cold Navigation",
+    status: "Live",
     research: "Embodied cognition, place-based education, and outdoor youth activity research",
     outcome: "Increases outdoor movement, spatial reasoning, and shared physical presence instead of sedentary screen time.",
   },
   {
     feature: "On-Device Photo Storage & Redacted Minor Leaderboards",
-    research: "COPPA, Kids Web Services (KWS) age-assurance standards, and child data-minimization",
+    status: "Live",
+    research: "COPPA age-privacy standards and child data-minimization best practices",
     outcome: "Protects minor privacy and removes photo-sharing social comparison and image anxiety.",
   },
   {
-    feature: "No Unsolicited Adult-to-Child Messaging",
+    feature: "No Free-Text Chat for Under-13 Accounts",
+    status: "Live",
     research: "Youth online-safety frameworks and child-protection-by-design",
-    outcome: "Prevents stranger contact while letting kids participate safely in family, school, and club hunts.",
+    outcome: "Prevents unmoderated free-text exposure and stranger contact for under-13 players.",
   },
   {
     feature: "Opt-In Competitive Leagues",
+    status: "Coming Soon",
     research: "Self-Determination Theory (SDT: autonomy) and social-comparison psychology",
     outcome: "Prevents involuntary status anxiety; players choose if and when they want competitive rankings.",
   },
   {
     feature: "Team Roles & Interdependent Play",
+    status: "Coming Soon",
     research: "Cooperative learning theory (Johnson & Johnson: positive interdependence) and team-gaming research",
     outcome: "Teaches division of labor, perspective-taking, and reliance on teammates rather than solo carry behavior.",
   },
   {
     feature: "Clubs & Human-Moderated Galleries",
+    status: "Coming Soon",
     research: "Community-of-practice theory and human-in-the-loop moderation",
     outcome: "Builds safe, interest-based local communities without unmoderated public feeds or algorithmic amplification.",
   },
   {
     feature: "Choose-Your-Path / Branching Hunts",
+    status: "Coming Soon",
     research: "SDT autonomy support and differentiated instruction",
     outcome: "Increases intrinsic motivation and reduces boredom or frustration across different skill levels.",
   },
   {
     feature: "Organizer Learning Rules & Standards Alignment",
+    status: "Coming Soon",
     research: "Constructivist pedagogy and formative assessment best practices",
     outcome: "Connects playful outdoor exploration directly to measurable classroom and curriculum goals.",
   },
   {
     feature: "Creator Clue Reputation & Quality Signals",
+    status: "Coming Soon",
     research: "Peer-review quality feedback and prosocial creator incentives",
     outcome: "Rewards thoughtful, accurate, age-appropriate clue design rather than clickbait or volume.",
   },
   {
     feature: "Scaffolded AI Hints & Anti-Offloading Guardrails",
+    status: "Live",
     research: "Cognitive offloading research (Risko & Gilbert), desirable difficulties (Bjork), and Vygotsky's Zone of Proximal Development",
-    outcome: "Builds lifelong learning habits: AI nudges observation and reasoning instead of handing over answers.",
+    outcome: "Builds lifelong learning habits: hints nudge observation and reasoning instead of handing over answers.",
   },
   {
     feature: "Quick-Pings, Preset Reactions & Team Play Pact",
+    status: "Planned",
     research: "Scaffolded communication (AAC) and restorative practices on co-created norms",
     outcome: "Includes under-13 explorers safely without free-text risk and fosters shared team accountability.",
   },
   {
     feature: "Pre-Send Teammate Coach & Post-Send Oops/Repair",
+    status: "Planned",
     research: "Pre-posting reflective nudges, psychological reactance theory, and restorative conflict repair",
     outcome: "Interrupts impulsive meanness without shaming and normalizes owning and repairing mistakes.",
   },
   {
     feature: "Co-op Multipliers, Shared Milestones & Post-Hunt Shout-Outs",
+    status: "Planned",
     research: "Cooperative-competition gaming research and prosocial gratitude reflection",
     outcome: "Makes teamwork score better and feel better than lone-wolf play, cementing positive peer memories.",
   },
@@ -151,37 +167,50 @@ export default function MissionPage() {
           </li>
           <li>
             <strong>AI as a Coach &amp; Thinking Partner, Never a Crutch:</strong> We design against
-            cognitive offloading. AI in {OPERATOR_NAME} asks guiding questions, offers Socratic
-            hints, and models kind communication—never solving clues for the player or replacing
-            human judgment and effort.
+            cognitive offloading. AI in {OPERATOR_NAME} asks guiding questions and offers Socratic
+            hints—never solving clues for the player or replacing human judgment and effort—while
+            lightweight coaching prompts model kind team communication.
           </li>
         </ul>
       </LegalSection>
 
       <LegalSection id="provenance" title="3. Feature-to-Research Provenance">
         <p>
-          Every major feature in {OPERATOR_NAME} is grounded in peer-reviewed educational,
-          developmental, or human-computer interaction research and professional youth-safety
-          standards:
+          Major features in {OPERATOR_NAME} are informed by educational, developmental, and
+          human-computer interaction research alongside youth-safety best practices (each item is
+          labeled <strong>Live</strong>, <strong>Coming Soon</strong>, or <strong>Planned</strong>):
         </p>
-        <div className="mt-4 space-y-3">
-          {PROVENANCE_ROWS.map((row) => (
-            <div
-              key={row.feature}
-              className="rounded-xl border border-gray-200 bg-gray-50/70 p-4 text-sm"
-            >
-              <p className="font-semibold text-gray-900">{row.feature}</p>
-              <p className="mt-1 text-gray-700">
-                <span className="font-medium text-gray-800">Research &amp; Practice:</span>{" "}
-                {row.research}
-              </p>
-              <p className="mt-1 text-gray-700">
-                <span className="font-medium text-gray-800">Intended Positive Outcome:</span>{" "}
-                {row.outcome}
-              </p>
-            </div>
-          ))}
-        </div>
+        <ul className="mt-4 list-none space-y-3 pl-0">
+          {PROVENANCE_ROWS.map((row) => {
+            const badgeStyle =
+              row.status === "Live"
+                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                : row.status === "Coming Soon"
+                  ? "border-sky-300 bg-sky-50 text-sky-900"
+                  : "border-amber-300 bg-amber-50 text-amber-900";
+            return (
+              <li
+                key={row.feature}
+                className="rounded-xl border border-gray-200 bg-gray-50/70 p-4 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-gray-900">{row.feature}</h3>
+                  <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${badgeStyle}`}>
+                    {row.status}
+                  </span>
+                </div>
+                <p className="mt-1 text-gray-700">
+                  <span className="font-medium text-gray-800">Research &amp; Practice:</span>{" "}
+                  {row.research}
+                </p>
+                <p className="mt-1 text-gray-700">
+                  <span className="font-medium text-gray-800">Intended Positive Outcome:</span>{" "}
+                  {row.outcome}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
       </LegalSection>
     </LegalPage>
   );

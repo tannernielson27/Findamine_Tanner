@@ -90,13 +90,12 @@ const COACH_RULES: readonly CoachRule[] = [
     patterns: [
       /\b(that('?s| is)|that\s+idea\s+is)\s+(dumb|stupid|useless|lame)\b/i,
       /\byou('?re| are)\s+(useless|annoying|bad\s+at\s+this)\b/i,
-      /\bwhatever\b/i,
     ],
     prompt: "That might sting a teammate. Want to share your thought in a kinder way?",
     alternatives: [
-      "I'm not sure that one fits—what about checking another spot?",
-      "Interesting idea! Could we compare it with the clue wording?",
-      "Let's take a quick breather and look at the clue again.",
+      "Not sure that fits—let's check another spot!",
+      "Good try! Let's re-read the clue wording.",
+      "Let's pause and check the clue together.",
     ],
   },
 ];

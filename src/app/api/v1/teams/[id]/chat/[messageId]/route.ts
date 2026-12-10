@@ -4,6 +4,7 @@ import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { socialLimiter } from "@/lib/utils/rate-limit";
 import { assertCleanText } from "@/lib/moderation/guard";
 import { isActiveMember, loadTeam } from "../../../team-rules";
+import { getBlockSets, hiddenUserIds } from "@/lib/moderation/blocks";
 import { isChildAccount, recordSocialEvent } from "@/lib/social/quick-pings";
 import { RESET_CHIP_MAP } from "@/lib/social/teammate-coach";
 import { logger } from "@/lib/utils/logger";
@@ -33,7 +34,7 @@ export async function PATCH(
 
     const { data: msg } = await supabase
       .from("team_messages")
-      .select("id, team_id, user_id, message_type, moderation_status")
+      .select("id, team_id, user_id, message_type, moderation_status, retracted_at")
       .eq("id", messageId)
       .eq("team_id", id)
       .maybeSingle();
@@ -48,6 +49,13 @@ export async function PATCH(
     if (action === "check_tone") {
       if (msg.user_id === user.id) {
         throw new ApiError(400, "Use edit or retract on your own message");
+      }
+      const blocks = await getBlockSets(supabase, user.id);
+      if (hiddenUserIds(blocks).has(msg.user_id as string)) {
+        throw new ApiError(404, "Message not found");
+      }
+      if (childViewer && msg.message_type === "text") {
+        throw new ApiError(403, "Cannot access restricted message");
       }
       await recordSocialEvent(supabase, {
         userId: user.id,
@@ -68,6 +76,12 @@ export async function PATCH(
     if (action === "edit") {
       if (childViewer) {
         throw new ApiError(403, "Free-text editing is off for explorer accounts under 13.");
+      }
+      if (msg.message_type !== "text") {
+        throw new ApiError(400, "Only text messages can be edited");
+      }
+      if (msg.retracted_at) {
+        throw new ApiError(400, "Taken-back messages cannot be edited");
       }
       if (typeof body?.message !== "string" || !body.message.trim() || body.message.length > 280) {
         throw new ApiError(400, "Updated message required (max 280 chars)");

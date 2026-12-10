@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { socialLimiter } from "@/lib/utils/rate-limit";
 import { isActiveMember, loadTeam } from "../../../../team-rules";
+import { getBlockSets, hiddenUserIds } from "@/lib/moderation/blocks";
 import {
   isAllowedReaction,
   isChildAccount,
@@ -37,13 +38,20 @@ export async function POST(
 
     const { data: msg } = await supabase
       .from("team_messages")
-      .select("id, team_id, moderation_status")
+      .select("id, team_id, user_id, message_type, moderation_status")
       .eq("id", messageId)
       .eq("team_id", id)
       .maybeSingle();
 
     if (!msg || msg.moderation_status === "removed") {
       throw new ApiError(404, "Message not found");
+    }
+    const blocks = await getBlockSets(supabase, user.id);
+    if (hiddenUserIds(blocks).has(msg.user_id as string)) {
+      throw new ApiError(404, "Message not found");
+    }
+    if (isChildAccount(user) && msg.message_type === "text") {
+      throw new ApiError(403, "Cannot react to restricted message");
     }
 
     const { data: existing } = await supabase

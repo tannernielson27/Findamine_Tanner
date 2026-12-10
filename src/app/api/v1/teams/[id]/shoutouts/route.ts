@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { socialLimiter } from "@/lib/utils/rate-limit";
 import { isActiveMember, loadTeam } from "../../team-rules";
+import { getBlockSets, hiddenUserIds } from "@/lib/moderation/blocks";
 import { isAllowedShoutout } from "@/lib/social/cohesion";
 import { isChildAccount, recordSocialEvent } from "@/lib/social/quick-pings";
 import { logger } from "@/lib/utils/logger";
@@ -34,7 +35,13 @@ export async function GET(
       throw new ApiError(500, "Couldn't load shout-outs");
     }
 
-    return Response.json({ shoutouts: data || [] });
+    const blocks = await getBlockSets(supabase, user.id);
+    const hidden = hiddenUserIds(blocks);
+    const visible = (data || []).filter(
+      (s) => !hidden.has(s.from_user_id as string) && !hidden.has(s.to_user_id as string)
+    );
+
+    return Response.json({ shoutouts: visible });
   } catch (error) {
     return errorResponse(error);
   }
@@ -68,6 +75,10 @@ export async function POST(
 
     if (!(await isActiveMember(supabase, id, toUserId))) {
       throw new ApiError(400, "That player is not an active member of this team");
+    }
+    const blocks = await getBlockSets(supabase, user.id);
+    if (hiddenUserIds(blocks).has(toUserId)) {
+      throw new ApiError(403, "Cannot send a shout-out to this player");
     }
 
     const { data, error } = await supabase

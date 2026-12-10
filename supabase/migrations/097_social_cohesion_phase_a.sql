@@ -16,6 +16,49 @@ ALTER TABLE public.team_messages
 CREATE INDEX IF NOT EXISTS idx_team_messages_team_created
   ON public.team_messages (team_id, created_at DESC);
 
+-- COPPA DB-level guard: child accounts can never SELECT free-text rows (even via Realtime),
+-- and direct browser INSERTs on team_messages are revoked so all writes go through the API.
+CREATE OR REPLACE FUNCTION private.is_child_viewer()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT
+    private.user_role() = 'child'
+    OR EXISTS (
+      SELECT 1
+      FROM public.user_profiles up
+      WHERE up.user_id = private.user_id()
+        AND up.effective_band = 'child'
+    );
+$$;
+
+REVOKE ALL ON FUNCTION private.is_child_viewer() FROM public;
+GRANT EXECUTE ON FUNCTION private.is_child_viewer() TO anon, authenticated, service_role;
+
+DROP POLICY IF EXISTS "messages_insert_team_member" ON public.team_messages;
+
+DROP POLICY IF EXISTS "messages_select_team_member" ON public.team_messages;
+CREATE POLICY "messages_select_team_member"
+  ON public.team_messages
+  FOR SELECT
+  USING (
+    private.user_role() = 'admin'
+    OR (
+      team_messages.moderation_status <> 'removed'
+      AND (NOT private.is_child_viewer() OR team_messages.message_type <> 'text')
+      AND (
+        (
+          private.is_team_member(team_messages.team_id)
+          AND NOT private.is_blocked_between(team_messages.user_id, private.user_id())
+        )
+        OR private.teacher_oversees_team(team_messages.team_id)
+      )
+    )
+  );
+
 -- 2) Preset emoji reactions (fixed whitelist prevents free-text abuse)
 CREATE TABLE IF NOT EXISTS public.team_message_reactions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -28,7 +28,9 @@ CREATE POLICY "team_shoutouts_select"
   ON public.team_shoutouts
   FOR SELECT
   USING (
-    EXISTS (
+    NOT private.is_blocked_between(team_shoutouts.from_user_id, private.user_id())
+    AND NOT private.is_blocked_between(team_shoutouts.to_user_id, private.user_id())
+    AND EXISTS (
       SELECT 1
       FROM public.team_members mem
       JOIN public.users u ON u.id = mem.user_id

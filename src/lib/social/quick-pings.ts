@@ -153,6 +153,7 @@ export type SocialEventType =
 /**
  * Best-effort telemetry logger for social cohesion & coaching research.
  * Never throws so telemetry issues cannot interrupt gameplay.
+ * Skips under-13 child accounts unless an active study enrollment exists.
  */
 export async function recordSocialEvent(
   supabase: ServiceClient,
@@ -166,6 +167,16 @@ export async function recordSocialEvent(
   }
 ): Promise<void> {
   try {
+    if (params.isChildAccount) {
+      const { data: enrolled } = await supabase
+        .from("study_enrollments")
+        .select("id")
+        .eq("user_id", params.userId)
+        .limit(1)
+        .maybeSingle();
+      if (!enrolled) return;
+    }
+
     const { error } = await supabase.from("social_interaction_events").insert({
       user_id: params.userId,
       team_id: params.teamId ?? null,

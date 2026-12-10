@@ -223,12 +223,17 @@ export async function POST(
         self_edited: "coach_self_edited",
         sent_anyway: "coach_sent_anyway",
       } as const;
+      const allowedCategories = new Set(["impatience", "blame", "bossy", "dismissive"]);
+      const safeCategory =
+        typeof body?.coach_category === "string" && allowedCategories.has(body.coach_category)
+          ? body.coach_category
+          : null;
       await recordSocialEvent(supabase, {
         userId: user.id,
         teamId: id,
         huntId: team?.hunt_id ?? null,
         eventType: eventMap[body.coach_outcome as keyof typeof eventMap],
-        categoryTag: typeof body?.coach_category === "string" ? body.coach_category : null,
+        categoryTag: safeCategory,
         isChildAccount: false,
       });
     }
