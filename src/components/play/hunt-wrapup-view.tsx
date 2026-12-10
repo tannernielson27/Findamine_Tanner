@@ -14,6 +14,7 @@ interface WrapupResponse {
   };
   archetype: PlayerArchetype;
   lessons: HuntLesson[];
+  mosaic_photos?: Array<{ id: string; find_id: string; storage_ref: string }>;
   famous_quotes: Array<{ id: string; message: string; created_at: string }>;
 }
 
@@ -116,11 +117,18 @@ export default function HuntWrapupView({
 
       {/* 3. Explicit Opt-In Photo Mosaic & Privacy Controls */}
       <section className="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <Camera className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-gray-900">
-            Shared Hunt Mosaic &amp; Privacy
-          </h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Camera className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-gray-900">
+              Shared Hunt Mosaic &amp; Privacy
+            </h2>
+          </div>
+          {data.mosaic_photos && data.mosaic_photos.length > 0 && (
+            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+              {data.mosaic_photos.length} shared photos
+            </span>
+          )}
         </div>
 
         {data.can_share_photos ? (

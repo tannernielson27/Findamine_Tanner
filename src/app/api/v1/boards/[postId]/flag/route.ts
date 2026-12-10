@@ -3,7 +3,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { socialLimiter } from "@/lib/utils/rate-limit";
 import { isChildAccount } from "@/lib/social/quick-pings";
-import { evaluateBoardFlag, type FlagReasonCategory } from "@/lib/social/boards";
+import { evaluateBoardFlagWithLLM, type FlagReasonCategory } from "@/lib/social/boards";
 import { logger } from "@/lib/utils/logger";
 import { communityPhaseDReady, communityUnavailable } from "@/lib/social/community-release";
 
@@ -46,7 +46,7 @@ export async function POST(
       throw new ApiError(403, "Cannot access restricted post");
     }
 
-    const evaluation = evaluateBoardFlag({
+    const evaluation = await evaluateBoardFlagWithLLM({
       postText: post.message as string,
       reasonCategory,
       reasonDetail,

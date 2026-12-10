@@ -14,6 +14,23 @@ export async function GET(request: NextRequest) {
 
     if (pending === "true") {
       requireRole(user, "teacher", "admin");
+      if (user.role === "teacher") {
+        const { data: myHunts } = await supabase
+          .from("hunts")
+          .select("id")
+          .eq("created_by", user.id);
+        const huntIds = (myHunts || []).map((h) => h.id as string);
+        if (huntIds.length === 0) {
+          return Response.json({ submissions: [] });
+        }
+        const { data } = await supabase
+          .from("content_submissions")
+          .select("*, users(id, display_name)")
+          .eq("review_status", "pending")
+          .in("hunt_id", huntIds)
+          .order("created_at");
+        return Response.json({ submissions: data || [] });
+      }
       const { data } = await supabase
         .from("content_submissions")
         .select("*, users(id, display_name)")

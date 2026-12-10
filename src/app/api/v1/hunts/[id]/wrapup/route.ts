@@ -31,6 +31,7 @@ export async function GET(
       { data: huntFinds },
       { data: teamMemberRow },
       { data: huntTeams },
+      { data: allWrapupPrefs },
     ] = await Promise.all([
       supabase
         .from("hunt_wrapup_preferences")
@@ -70,6 +71,10 @@ export async function GET(
       supabase
         .from("teams")
         .select("id")
+        .eq("hunt_id", huntId),
+      supabase
+        .from("hunt_wrapup_preferences")
+        .select("user_id, share_photos_in_mosaic")
         .eq("hunt_id", huntId),
     ]);
 
@@ -167,6 +172,37 @@ export async function GET(
 
     const lessons = computeHuntLessons(teamAggregates);
 
+    // Build 13+ opted-in photo mosaic entries (excluding child accounts and opt-outs)
+    const optedOutUsers = new Set(
+      (allWrapupPrefs || [])
+        .filter((p) => p.share_photos_in_mosaic === false)
+        .map((p) => p.user_id as string)
+    );
+    const findIds = (huntFinds || []).map((f) => f.id as string);
+    let mosaicPhotos: Array<{ id: string; find_id: string; storage_ref: string }> = [];
+    if (findIds.length > 0) {
+      const { data: photoRows } = await supabase
+        .from("find_photos")
+        .select("id, find_id, uploaded_by, storage_ref, local_only, users(role)")
+        .in("find_id", findIds)
+        .eq("local_only", false)
+        .not("storage_ref", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(24);
+      mosaicPhotos = (photoRows || [])
+        .filter((row) => {
+          const uid = row.uploaded_by as string;
+          const u = row.users as { role?: string } | null;
+          return uid && u?.role !== "child" && !optedOutUsers.has(uid);
+        })
+        .slice(0, 12)
+        .map((row) => ({
+          id: row.id as string,
+          find_id: row.find_id as string,
+          storage_ref: row.storage_ref as string,
+        }));
+    }
+
     return Response.json({
       hunt_id: huntId,
       can_share_photos: !childViewer,
@@ -176,6 +212,7 @@ export async function GET(
       },
       archetype,
       lessons,
+      mosaic_photos: mosaicPhotos,
       famous_quotes: childViewer ? [] : quotes || [],
     });
   } catch (error) {

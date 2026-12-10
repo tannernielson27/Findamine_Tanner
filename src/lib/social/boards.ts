@@ -65,6 +65,86 @@ export function evaluateBoardFlag(params: {
   };
 }
 
+/**
+ * Runs deterministic rules first, then (for borderline edge cases when
+ * OPENAI_API_KEY is configured) asks an LLM at temperature=0 to classify
+ * whether the flagged post should be approved, rejected, or escalated to
+ * the Hunt Creator and Site Admins. Fails closed to "escalated" on any uncertainty.
+ */
+export async function evaluateBoardFlagWithLLM(params: {
+  postText: string;
+  reasonCategory: FlagReasonCategory;
+  reasonDetail?: string | null;
+}): Promise<FlagEvaluation> {
+  const baseline = evaluateBoardFlag(params);
+  if (baseline.decision !== "escalated" || params.reasonCategory === "unsafe_stop") {
+    return baseline;
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    return baseline;
+  }
+
+  try {
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      signal: AbortSignal.timeout(4000),
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        temperature: 0,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              "You moderate a family-friendly outdoor scavenger hunt board. Given a flagged post and reason, return JSON {\"decision\":\"approved\"|\"rejected\"|\"escalated\",\"rationale\":\"short reason\"}. Use escalated for ambiguous edge cases.",
+          },
+          {
+            role: "user",
+            content: JSON.stringify({
+              postText: params.postText.slice(0, 400),
+              reasonCategory: params.reasonCategory,
+              reasonDetail: (params.reasonDetail ?? "").slice(0, 300),
+            }),
+          },
+        ],
+      }),
+    });
+
+    if (!res.ok) return baseline;
+    const payload = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const raw = payload.choices?.[0]?.message?.content;
+    if (!raw) return baseline;
+    const parsed = JSON.parse(raw) as { decision?: unknown; rationale?: unknown };
+    if (
+      parsed.decision === "approved" ||
+      parsed.decision === "rejected" ||
+      parsed.decision === "escalated"
+    ) {
+      return {
+        decision: parsed.decision,
+        rationale:
+          typeof parsed.rationale === "string" && parsed.rationale.trim()
+            ? parsed.rationale.trim().slice(0, 240)
+            : baseline.rationale,
+        escalateToCreator: parsed.decision === "escalated",
+        escalateToAdmin: parsed.decision !== "approved",
+      };
+    }
+  } catch {
+    // Fall back to deterministic escalation on timeout/parse failure
+  }
+
+  return baseline;
+}
+
 export type PlayerArchetypeKey =
   | "precision_solver"
   | "team_glue"
