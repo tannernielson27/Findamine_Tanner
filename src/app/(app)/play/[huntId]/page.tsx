@@ -65,6 +65,7 @@ export default function PlayPage() {
       <main className="fixed inset-0 z-[51] overflow-hidden bg-juniper-deep">
         {celebrationOverlay}
         <HuntSummary
+          huntId={huntIdString}
           summary={session.huntSummary}
           totalStops={session.finds.length}
           hideScores={!!session.huntMeta.hide_scores}

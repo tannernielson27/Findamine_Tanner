@@ -40,9 +40,19 @@ export function resolveSelfRegisterRole(
     ? (requested as SelfRegisterRole)
     : "parent";
 
-  if (role !== "teen" && role !== "adult") return { ok: true, role };
-
   const { dateOfBirth } = evidence;
+  if (role !== "teen" && role !== "adult") {
+    if (dateOfBirth) {
+      const age = ageInYears(dateOfBirth, now);
+      if (age < 13) {
+        return { ok: false, status: 403, message: "Users under 13 need a parent to create their account" };
+      }
+      if (age < 18) {
+        return { ok: false, status: 403, message: `You must be 18 or older to register as a ${role}` };
+      }
+    }
+    return { ok: true, role };
+  }
   if (!dateOfBirth) {
     return evidence.ageConfirmed === true
       ? { ok: true, role }

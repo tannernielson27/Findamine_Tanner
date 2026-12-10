@@ -89,6 +89,15 @@ export async function sendEmail(opts: { to: string; subject: string; html: strin
   }
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 /**
  * Send the COPPA parental consent verification email.
  */
@@ -100,6 +109,8 @@ export async function sendConsentVerificationEmail(opts: {
   verificationToken: string;
 }): Promise<SendResult> {
   const verifyUrl = `${SITE_URL}/api/v1/consent/coppa/verify?token=${opts.verificationToken}&child_id=${opts.childId}`;
+  const safeParentName = escapeHtml(opts.parentName || "there");
+  const safeChildName = escapeHtml(opts.childName);
 
   return sendEmail({
       to: opts.parentEmail,
@@ -110,11 +121,11 @@ export async function sendConsentVerificationEmail(opts: {
             Parental Consent Required
           </h1>
           <p style="color: #4B5563; font-size: 14px; line-height: 1.6;">
-            Hi ${opts.parentName || "there"},
+            Hi ${safeParentName},
           </p>
           <p style="color: #4B5563; font-size: 14px; line-height: 1.6;">
-            An account has been created for <strong>${opts.childName}</strong> on findamine,
-            a GPS-powered educational scavenger hunt platform. Because ${opts.childName} is
+            An account has been created for <strong>${safeChildName}</strong> on findamine,
+            a GPS-powered educational scavenger hunt platform. Because ${safeChildName} is
             under 13, we need your consent before they can use the app.
           </p>
           <p style="color: #4B5563; font-size: 14px; line-height: 1.6;">

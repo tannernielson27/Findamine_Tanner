@@ -18,6 +18,26 @@ export async function POST(
 
     const supabase = await createSupabaseServiceClient();
 
+    if (user.role === "teacher") {
+      const { data: sub } = await supabase
+        .from("content_submissions")
+        .select("id, hunt_id")
+        .eq("id", id)
+        .maybeSingle();
+      if (!sub) throw new ApiError(404, "Submission not found");
+      if (!sub.hunt_id) {
+        throw new ApiError(403, "Only admins can review submissions not tied to your hunt");
+      }
+      const { data: hunt } = await supabase
+        .from("hunts")
+        .select("created_by")
+        .eq("id", sub.hunt_id)
+        .maybeSingle();
+      if (!hunt || hunt.created_by !== user.id) {
+        throw new ApiError(403, "You can only review submissions for hunts you created");
+      }
+    }
+
     const { data, error } = await supabase
       .from("content_submissions")
       .update({

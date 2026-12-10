@@ -16,6 +16,7 @@ export const LAST_UPDATED = "2026-10-15";
 
 export const PRIVACY_PATH = "/privacy";
 export const TERMS_PATH = "/terms";
+export const MISSION_PATH = "/mission";
 
 /** "October 15, 2026" — formatted in UTC so the date never shifts by timezone. */
 export function formatLegalDate(isoDate: string): string {

@@ -5,8 +5,10 @@ import { Trophy } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { CountUp } from "@/components/ui/count-up";
 import type { HuntSummaryData } from "@/lib/play/play-types";
+import { communityPhaseDReady } from "@/lib/social/community-release";
 
 interface HuntSummaryProps {
+  huntId?: string;
   summary: HuntSummaryData | null;
   totalStops: number;
   /** Hunts that hide scores show no points total, same as the per-stop results. */
@@ -36,7 +38,7 @@ function summaryHeading(summary: HuntSummaryData | null, totalStops: number): { 
 }
 
 /** End-of-hunt summary in the stop-complete language: points, stops done, time. */
-export function HuntSummary({ summary, totalStops, hideScores }: HuntSummaryProps) {
+export function HuntSummary({ huntId, summary, totalStops, hideScores }: HuntSummaryProps) {
   const elapsed = elapsedMinutes(summary);
   const heading = summaryHeading(summary, totalStops);
   const stats = summary
@@ -82,6 +84,12 @@ export function HuntSummary({ summary, totalStops, hideScores }: HuntSummaryProp
       )}
 
       <div className="min-h-8 flex-1" />
+
+      {huntId && communityPhaseDReady() && (
+        <ButtonLink href={`/hunts/${huntId}/wrapup`} variant="light" size="xl" block className="mb-3">
+          View Campfire Wrap-Up &amp; Memory Board
+        </ButtonLink>
+      )}
 
       <ButtonLink href="/dashboard" variant="light" size="xl" block>
         Back to Home

@@ -58,7 +58,7 @@ export function PlayHud({
             <button
               type="button"
               onClick={onShowClues}
-              className="inline-flex items-center gap-1.5 text-sm font-bold tabular-nums underline-offset-2 hover:underline"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold tabular-nums underline-offset-2 hover:underline"
             >
               <LayoutList className="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
               All clues · {completedStops} of {totalStops} found
