@@ -149,15 +149,31 @@ Defined in a shared constant module (`src/lib/social/quick-pings.ts`):
 
 ---
 
-## Phase B & C Summary (Queued After Phase A)
+## Phase C Summary (Queued After Phase A)
+* Co-op Finish Bonus & Relay Bonus in hunt scoring (`src/lib/social/cohesion.ts`).
+* Shared Club/Class Milestone progress bar (`computeSharedMilestoneProgress`).
+* Mechanical Team Role perks (Navigator, Solver, Chronicler).
+* 30-second Post-Hunt Team Debrief with 1-tap preset Shout-Outs (`098_social_cohesion_phase_c.sql`, `TeamDebriefCard`).
 
-* **Phase B (Coaching & Repair):**
-  * Add `POST /api/v1/teams/[id]/chat/coach-check` (fast lightweight classifier + rewrite generator) that runs before `POST /chat` when `message_type === 'text'`.
-  * Returns `{ status: 'ok' | 'coach' | 'block', category?, alternatives?: string[] }`.
-  * Add **"Edit / Take Back / Send Reset"** actions on the sender's own recent messages, plus a soft **"Check tone"** button alongside Report for teammates.
-  * Protect **Clean Play Streak** when a sender accepts a rewrite or sends a reset (no points awarded for triggering a coach).
-* **Phase C (Co-op Game Rules):**
-  * Co-op Finish Bonus & Relay Bonus in hunt scoring.
-  * Shared Club/Class Milestone progress bar on Club & Team dashboards.
-  * Mechanical Team Role perks (Navigator, Solver, Chronicler).
-  * 30-second Post-Hunt Team Debrief with 1-tap preset Shout-Outs.
+---
+
+## Phase D — Expansive Message Boards, AI-Assisted Moderation & Campfire Hunt Wrap-Up
+
+### 1. Multi-Scope Message Boards (`099_community_boards_and_wrapup.sql`)
+* **Three Scopes:**
+  1. **Global Cross-Hunt Board (`scope_type = 'global'`):** Always-on community discussion (game strategy, stories, friendly off-topic chat).
+  2. **Per-Hunt Board (`scope_type = 'hunt'`):** Shared space for all teams and solo players in a hunt, revisitable anytime afterward as part of the hunt memory.
+  3. **Per-Clue / Per-Find Board (`scope_type = 'find'`):** Clue-specific discussion and spoiler-safe hints.
+* **COPPA & Tone Rules:** Under-13 `child` accounts only view/post **Quick-Pings** and **Reactions** (enforced in DB RLS + API). Players 13+ get free text with the **Teammate Coach** pre-send advice card (nudging before blocking severe violations).
+
+### 2. Flagging, Automated Moderation & Creator/Admin Escalation
+* **Structured Flagging:** Players can flag any post and explain *why* it seems inappropriate (`harassment`, `profanity`, `spoiler`, `unsafe_stop`, `other` + short note).
+* **AI + Rule Moderator:** Evaluates the flagged message and reason, auto-approving false alarms, auto-hiding clear violations, and **escalating borderline/edge cases to both the Hunt Creator and Site Admins**.
+* **Stop Safety & Accessibility Notices:** Reports about inaccessible or unsafe stops/finds automatically notify both the Hunt Creator and Site Admins.
+
+### 3. Revisitable "Campfire Memory" Hunt Wrap-Up
+* **Photo Mosaic (13+ Explicit Opt-In, Off for Under-13):** Clear, visible toggle letting 13+ players include/hide their hunt photos at any time (with EXIF stripped; also structured as an experimental privacy-complexity factor). Under-13s stay photo-free and are celebrated via Celebration Mascot & Badge Stamps.
+* **Positive-Only Player Archetypes:** *Precision Solvers*, *Team Glue*, *Together Explorers*, *Divide & Conquer*, *Trailblazers*—celebrating strengths without bottom rankings.
+* **Lessons from Today's Hunt:** Aggregate insights (e.g., *Together vs. Split-Up* stop timing, *Quick-Ping/messaging* vs. speed & assessment quality) shown only when `N >= 4` teams have finished, with zero raw GPS exposure.
+* **Famous Quotes & Anonymous Results:** Highlighted memorable quotes from the hunt board, 1-tap `TeamDebriefCard` Shout-Outs, and persistent anonymous result summaries even if a user hides their photos.
+
